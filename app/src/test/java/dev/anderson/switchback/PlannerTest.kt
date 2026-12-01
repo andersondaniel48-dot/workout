@@ -111,6 +111,14 @@ class PlannerTest {
     }
 
     @Test
+    fun everyExerciseHasADemoClip() {
+        val missing = Catalog.all.flatMap { it.ladder }
+            .map { dev.anderson.switchback.ui.Demos.clipId(it) }
+            .filterNot { File("src/main/assets/demos/$it.mp4").exists() }
+        assertTrue("Missing demo clips: $missing", missing.isEmpty())
+    }
+
+    @Test
     fun writeSamplePlan() {
         val out = StringBuilder()
         var state = base

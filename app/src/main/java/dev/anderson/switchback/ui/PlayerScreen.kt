@@ -254,7 +254,7 @@ fun PlayerScreen(
 }
 
 @Composable
-private fun SegmentView(seg: Segment, elapsedMs: Long, next: Segment?) {
+private fun SegmentView(seg: Segment, elapsedMs: Long, next: Segment?, paused: Boolean = false, segIndex: Int = 0) {
     val v = seg.move.variant
     val art = Art.moves(LocalContext.current)[v.art]
     val remaining = (seg.seconds - (elapsedMs / 1000).toInt()).coerceAtLeast(0)
@@ -267,7 +267,7 @@ private fun SegmentView(seg: Segment, elapsedMs: Long, next: Segment?) {
     ) {
         when (seg.kind) {
             SegKind.READY -> {
-                MoveArt(v, Modifier.fillMaxWidth().height(220.dp), night = true)
+                DemoVideo(v, Modifier.height(240.dp), paused = paused)
                 Spacer(Modifier.height(12.dp))
                 Text("Next up", style = Type.smallBold, color = Sb.Glacier)
                 Spacer(Modifier.height(4.dp))
@@ -295,12 +295,17 @@ private fun SegmentView(seg: Segment, elapsedMs: Long, next: Segment?) {
             SegKind.WORK -> {
                 val tempoMsArt = v.tempo * 1000L
                 val withinArt = (elapsedMs % tempoMsArt).toFloat() / tempoMsArt
-                MoveArt(
-                    v,
-                    Modifier.fillMaxWidth().height(180.dp),
-                    night = true,
-                    time = if (v.dose == Dose.REPS && art != null) Art.repTime(art, withinArt, v.tempo) else null,
-                )
+                val repIndex = if (v.dose == Dose.REPS) (elapsedMs / tempoMsArt).toInt() else 0
+                if (Demos.has(LocalContext.current, v)) {
+                    DemoVideo(v, Modifier.height(220.dp), repKey = "$segIndex-$repIndex", paused = paused)
+                } else {
+                    MoveArt(
+                        v,
+                        Modifier.fillMaxWidth().height(180.dp),
+                        night = true,
+                        time = if (v.dose == Dose.REPS && art != null) Art.repTime(art, withinArt, v.tempo) else null,
+                    )
+                }
                 Spacer(Modifier.height(12.dp))
                 Text(v.name, style = Type.title, color = Sb.Snow, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (seg.move.sides > 1) {
@@ -470,7 +475,7 @@ internal fun PlayerBody(
                     label = "segment",
                 ) { i ->
                     val sg = segs.getOrNull(i) ?: return@AnimatedContent
-                    SegmentView(sg, if (i == index) elapsedMs else 0L, segs.getOrNull(i + 1))
+                    SegmentView(sg, if (i == index) elapsedMs else 0L, segs.getOrNull(i + 1), paused, i)
                 }
             }
 

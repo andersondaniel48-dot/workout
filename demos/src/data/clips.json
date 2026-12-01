@@ -1,0 +1,167 @@
+[
+ {
+  "id": "push-knee-t3",
+  "art": "push_knee",
+  "tempo": 3
+ },
+ {
+  "id": "push-t3",
+  "art": "push",
+  "tempo": 3
+ },
+ {
+  "id": "push-t5",
+  "art": "push",
+  "tempo": 5
+ },
+ {
+  "id": "push-decline-t3",
+  "art": "push_decline",
+  "tempo": 3
+ },
+ {
+  "id": "hang-hold",
+  "art": "hang",
+  "tempo": null
+ },
+ {
+  "id": "scap-t3",
+  "art": "scap",
+  "tempo": 3
+ },
+ {
+  "id": "negative-t7",
+  "art": "negative",
+  "tempo": 7
+ },
+ {
+  "id": "pullup-t3",
+  "art": "pullup",
+  "tempo": 3
+ },
+ {
+  "id": "row-t3",
+  "art": "row",
+  "tempo": 3
+ },
+ {
+  "id": "row-t5",
+  "art": "row",
+  "tempo": 5
+ },
+ {
+  "id": "curl-t3",
+  "art": "curl",
+  "tempo": 3
+ },
+ {
+  "id": "curl-t5",
+  "art": "curl",
+  "tempo": 5
+ },
+ {
+  "id": "dip-t3",
+  "art": "dip",
+  "tempo": 3
+ },
+ {
+  "id": "overhead-ext-t3",
+  "art": "overhead_ext",
+  "tempo": 3
+ },
+ {
+  "id": "seated-press-t3",
+  "art": "seated_press",
+  "tempo": 3
+ },
+ {
+  "id": "standing-press-t3",
+  "art": "standing_press",
+  "tempo": 3
+ },
+ {
+  "id": "pike-t3",
+  "art": "pike",
+  "tempo": 3
+ },
+ {
+  "id": "dead-bug-t3",
+  "art": "dead_bug",
+  "tempo": 3
+ },
+ {
+  "id": "plank-hold",
+  "art": "plank",
+  "tempo": null
+ },
+ {
+  "id": "hollow-hold",
+  "art": "hollow",
+  "tempo": null
+ },
+ {
+  "id": "knee-raise-t3",
+  "art": "knee_raise",
+  "tempo": 3
+ },
+ {
+  "id": "leg-raise-t3",
+  "art": "leg_raise",
+  "tempo": 3
+ },
+ {
+  "id": "bird-dog-t4",
+  "art": "bird_dog",
+  "tempo": 4
+ },
+ {
+  "id": "side-plank-knee-hold",
+  "art": "side_plank_knee",
+  "tempo": null
+ },
+ {
+  "id": "side-plank-hold",
+  "art": "side_plank",
+  "tempo": null
+ },
+ {
+  "id": "wall-sit-hold",
+  "art": "wall_sit",
+  "tempo": null
+ },
+ {
+  "id": "goblet-squat-t4",
+  "art": "goblet_squat",
+  "tempo": 4
+ },
+ {
+  "id": "split-squat-t4",
+  "art": "split_squat",
+  "tempo": 4
+ },
+ {
+  "id": "bulgarian-t4",
+  "art": "bulgarian",
+  "tempo": 4
+ },
+ {
+  "id": "lateral-lunge-t3",
+  "art": "lateral_lunge",
+  "tempo": 3
+ },
+ {
+  "id": "balance-hold",
+  "art": "balance",
+  "tempo": null
+ },
+ {
+  "id": "lateral-lunge-db-t3",
+  "art": "lateral_lunge_db",
+  "tempo": 3
+ },
+ {
+  "id": "sl-rdl-t4",
+  "art": "sl_rdl",
+  "tempo": 4
+ }
+]

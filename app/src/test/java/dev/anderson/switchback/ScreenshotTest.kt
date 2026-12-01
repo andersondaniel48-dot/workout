@@ -57,6 +57,10 @@ class ScreenshotTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
 
+    init {
+        dev.anderson.switchback.ui.Demos.enabled = false
+    }
+
     private fun sampleState(): AppState {
         val today = LocalDate.now()
         val settings = Settings(tripDate = "2027-01-25", startDate = today.minusDays(12).toString())

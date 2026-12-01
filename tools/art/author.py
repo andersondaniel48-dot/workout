@@ -26,8 +26,8 @@ def pushup(t, hs, ankle=(0.0, -0.07), hand_x=None, foot=80):
 
 top = pushup(0, 0.31)
 hx = shoulder_of(top["hip"], top["torso"])[0]
-M["push"] = dict(order="down", turn=0.6, focus=["aN", "aF", "torso"],
-                 frames=[pushup(0, 0.31, hand_x=hx), pushup(0.6, 0.11, hand_x=hx), pushup(1, 0.31, hand_x=hx)])
+M["push"] = dict(order="down", turn=0.6, focus=["aN", "aF", "chest"],
+                 frames=[pushup(0, 0.31, hand_x=hx), pushup(0.6, 0.15, hand_x=hx), pushup(1, 0.31, hand_x=hx)])
 
 def knee_push(t, hs, hand_x=None):
     knee = (0.0, -0.035)
@@ -40,29 +40,31 @@ def knee_push(t, hs, hand_x=None):
     leg = [round(th + 180, 2), 186, -100]
     return pose(t, hip, th, arm, None, leg, None, head=th - 4)
 kt = knee_push(0, 0.31); khx = shoulder_of(kt["hip"], kt["torso"])[0]
-M["push_knee"] = dict(order="down", turn=0.6, focus=["aN", "aF", "torso"],
-                      frames=[knee_push(0, 0.31, khx), knee_push(0.6, 0.11, khx), knee_push(1, 0.31, khx)])
+M["push_knee"] = dict(order="down", turn=0.6, focus=["aN", "aF", "chest"],
+                      frames=[knee_push(0, 0.31, khx), knee_push(0.6, 0.15, khx), knee_push(1, 0.31, khx)])
 
 # decline: feet on a chair
 CH_Y = -0.26
 dt = pushup(0, 0.31, ankle=(0.0, CH_Y - 0.03), foot=60); dhx = shoulder_of(dt["hip"], dt["torso"])[0]
-M["push_decline"] = dict(order="down", turn=0.6, focus=["aN", "aF", "torso"],
+M["push_decline"] = dict(order="down", turn=0.6, focus=["aN", "aF", "chest"],
                          props=[dict(type="chair", x=-0.22, y=CH_Y, w=0.26, back="left")],
                          frames=[pushup(0, 0.31, (0.0, CH_Y - 0.03), dhx, 60), pushup(0.6, 0.12, (0.0, CH_Y - 0.03), dhx, 60), pushup(1, 0.31, (0.0, CH_Y - 0.03), dhx, 60)])
 
 # pike push-up: hips high, inverted V
-def pike(t, depth):
-    ankle = (0.0, -0.06)
-    hip = (0.30, -0.62 + depth * 0.5)
+def pike(t, depth, hand_x=None):
+    ankle = (0.06, -0.06)
+    hip = (0.30, -0.46 + 0.03 * depth)
+    sh_y = -0.30 + 0.10 * depth
+    tor = math.degrees(math.asin(max(-1, min(1, (sh_y - hip[1]) / L["sh_at"]))))
+    sh = shoulder_of(hip, tor)
+    hx2 = hand_x if hand_x is not None else sh[0] + 0.03
+    arm = arm_to(hip, tor, (hx2, -0.015), -1)
     leg = leg_to(hip, ankle, -1, 75)
-    th = -45 + depth * 18
-    hand = (0.62, -0.015)
-    arm = arm_to(hip, 180 + th if False else th + 0, hand, ELB)
-    tor = 40 + depth * 12
-    arm = arm_to(hip, tor, hand, -ELB)
-    return pose(t, hip, tor, arm, None, leg, None, head=tor + 15)
+    return pose(t, hip, tor, arm, None, leg, None, head=tor + 20)
+_pk = pike(0, 0)
+PIKE_HX = shoulder_of(_pk["hip"], _pk["torso"])[0] + 0.03
 M["pike"] = dict(order="down", turn=0.6, focus=["aN", "aF"],
-                 frames=[pike(0, 0), pike(0.6, 0.32), pike(1, 0)])
+                 frames=[pike(0, 0, PIKE_HX), pike(0.6, 1, PIKE_HX), pike(1, 0, PIKE_HX)])
 
 # ---------- pull family ----------
 BAR_Y = -1.27
@@ -186,7 +188,7 @@ def side_plank(t, knees):
     tor = -20 if knees else -14
     hip = add(sh, tor + 180, L["sh_at"])
     if knees:
-        lN = [tor + 180, 110, 180]
+        lN = [tor + 180, 195, 180]
     else:
         lN = [tor + 180, tor + 180, tor + 90]
     return pose(t, hip, tor, [90, 0], [-90, -90], lN, lN, head=tor)
@@ -200,7 +202,7 @@ def wall_sit(t):
     hip = (knee[0] - L["th"], knee[1])
     return pose(t, hip, -90, [80, 10], None, [0, 90, 0], None, head=-90)
 M["wall_sit"] = dict(order="down", turn=0.5, focus=["lN", "lF"], props=[dict(type="wall", x=-0.30)], frames=[wall_sit(0)])
-M["wall_sit"]["props"] = [dict(type="wall", x=-0.24 - 0.05)]
+M["wall_sit"]["props"] = [dict(type="wall", x=-0.24 - 0.095)]
 
 def squat(t, depth, goblet=True):
     ankle = (0.0, -0.03)
@@ -212,9 +214,8 @@ def squat(t, depth, goblet=True):
 M["goblet_squat"] = dict(order="down", turn=0.6, focus=["lN", "lF"], db=["N"],
                          frames=[squat(0, 0), squat(0.6, 1), squat(1, 0)])
 
-def split(t, depth, back_ankle=(-0.30, -0.08), back_foot=200, chair=False):
-    front = (0.26, -0.03)
-    hip = (-0.03, -0.49 + 0.20 * depth)
+def split(t, depth, back_ankle=(-0.30, -0.08), back_foot=200, front=(0.21, -0.03), hip_x=-0.03, top_y=-0.44):
+    hip = (hip_x, top_y + (-0.255 - top_y) * depth)
     lN = leg_to(hip, front, -1, 0)
     lF = leg_to(hip, back_ankle, -1, back_foot)
     return pose(t, hip, -88, ARMS_DOWN, None, lN, lF, head=-88)
@@ -222,7 +223,7 @@ M["split_squat"] = dict(order="down", turn=0.6, focus=["lN"],
                         frames=[split(0, 0), split(0.6, 1), split(1, 0)])
 BCH = dict(type="chair", x=-0.62, y=CH_Y, w=0.28, back="left")
 M["bulgarian"] = dict(order="down", turn=0.6, focus=["lN"], props=[BCH],
-                      frames=[split(0, 0, (-0.40, CH_Y - 0.03), 175), split(0.6, 1.05, (-0.40, CH_Y - 0.03), 175), split(1, 0, (-0.40, CH_Y - 0.03), 175)])
+                      frames=[split(0, 0, (-0.40, CH_Y - 0.03), 175, (0.17, -0.03), -0.07, -0.43), split(0.6, 1, (-0.40, CH_Y - 0.03), 175, (0.17, -0.03), -0.07, -0.43), split(1, 0, (-0.40, CH_Y - 0.03), 175, (0.17, -0.03), -0.07, -0.43)])
 
 def lateral(t, depth, goblet=False):
     l_ankle = (-0.34, -0.03); r_ankle = (0.34, -0.03)
@@ -253,9 +254,64 @@ def rdl(t, depth):
 M["sl_rdl"] = dict(order="down", turn=0.6, focus=["lN", "torso"], db=["N"],
                    frames=[rdl(0, 0), rdl(0.6, 1), rdl(1, 0)])
 
+# ---------- demo clip extras: which joint to trace, alignment and angle guides ----------
+EXTRA = {
+    "push": dict(trace="sh", guides=[dict(type="line", a="anN", b="neck")]),
+    "push_knee": dict(trace="sh", guides=[dict(type="line", a="kN", b="neck")]),
+    "push_decline": dict(trace="sh", guides=[dict(type="line", a="anN", b="neck")]),
+    "pike": dict(trace="head", guides=[]),
+    "hang": dict(trace=None, guides=[dict(type="line", a="hN", b="anN")]),
+    "scap": dict(trace="neck", guides=[]),
+    "negative": dict(trace="head", guides=[]),
+    "pullup": dict(trace="head", guides=[]),
+    "knee_raise": dict(trace="kN", guides=[]),
+    "leg_raise": dict(trace="anN", guides=[]),
+    "row": dict(trace="hN", guides=[dict(type="line", a="hip", b="neck")]),
+    "curl": dict(trace="hN", guides=[]),
+    "dip": dict(trace="sh", guides=[]),
+    "overhead_ext": dict(trace="hN", guides=[]),
+    "seated_press": dict(trace="hN", guides=[]),
+    "standing_press": dict(trace="hN", guides=[dict(type="line", a="anN", b="neck")]),
+    "dead_bug": dict(trace="anN", guides=[dict(type="line", a="hip", b="neck")]),
+    "plank": dict(trace=None, guides=[dict(type="line", a="anN", b="neck")]),
+    "hollow": dict(trace=None, guides=[]),
+    "bird_dog": dict(trace="anN", guides=[dict(type="line", a="hip", b="neck")]),
+    "side_plank_knee": dict(trace=None, guides=[dict(type="line", a="kN", b="neck")]),
+    "side_plank": dict(trace=None, guides=[dict(type="line", a="anN", b="neck")]),
+    "wall_sit": dict(trace=None, guides=[dict(type="angle", at="kN", a="hip", b="anN")]),
+    "goblet_squat": dict(trace="hip", guides=[dict(type="angle", at="kN", a="hip", b="anN")]),
+    "split_squat": dict(trace="hip", guides=[dict(type="angle", at="kN", a="hip", b="anN")]),
+    "bulgarian": dict(trace="hip", guides=[dict(type="angle", at="kN", a="hip", b="anN")]),
+    "lateral_lunge": dict(trace="hip", guides=[dict(type="angle", at="kN", a="hip", b="anN")]),
+    "lateral_lunge_db": dict(trace="hip", guides=[dict(type="angle", at="kN", a="hip", b="anN")]),
+    "balance": dict(trace=None, guides=[]),
+    "sl_rdl": dict(trace="hN", guides=[dict(type="line", a="anF", b="neck")]),
+}
+for k, v in EXTRA.items():
+    M[k].update(v)
+
+# Every (animation, tempo) pair used by the app's exercise catalog. Holds use None.
+CLIPS = [
+    ("push_knee", 3), ("push", 3), ("push", 5), ("push_decline", 3),
+    ("hang", None), ("scap", 3), ("negative", 7), ("pullup", 3),
+    ("row", 3), ("row", 5),
+    ("curl", 3), ("curl", 5),
+    ("dip", 3), ("overhead_ext", 3),
+    ("seated_press", 3), ("standing_press", 3), ("pike", 3),
+    ("dead_bug", 3), ("plank", None), ("hollow", None), ("knee_raise", 3), ("leg_raise", 3),
+    ("bird_dog", 4), ("side_plank_knee", None), ("side_plank", None),
+    ("wall_sit", None), ("goblet_squat", 4), ("split_squat", 4), ("bulgarian", 4),
+    ("lateral_lunge", 3), ("balance", None), ("lateral_lunge_db", 3), ("sl_rdl", 4),
+]
+def clip_id(art, tempo):
+    return art.replace("_", "-") + ("-hold" if tempo is None else f"-t{tempo}")
+
 if __name__ == "__main__":
     json.dump({"moves": M}, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "moves-preview.json"), "w"), indent=1)
-    json.dump({"moves": M}, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../app/src/main/assets/moves.json"), "w"), separators=(",", ":"))
+    here = os.path.dirname(os.path.abspath(__file__))
+    json.dump({"moves": M}, open(os.path.join(here, "../../app/src/main/assets/moves.json"), "w"), separators=(",", ":"))
+    json.dump({"moves": M}, open(os.path.join(here, "../../demos/src/data/moves.json"), "w"), separators=(",", ":"))
+    json.dump([dict(id=clip_id(a, t), art=a, tempo=t) for a, t in CLIPS], open(os.path.join(here, "../../demos/src/data/clips.json"), "w"), indent=1)
     from render import sheet
     sheet(M, os.path.join(os.path.dirname(os.path.abspath(__file__)), "sheet.png"), cols=3)
     print(len(M), "moves")

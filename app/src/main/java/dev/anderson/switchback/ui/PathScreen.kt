@@ -292,8 +292,8 @@ fun ExerciseSheet(state: AppState, ref: RungRef, onDismiss: () -> Unit) {
                 .padding(bottom = 32.dp)
                 .navigationBarsPadding()
         ) {
-            MoveArt(v, Modifier.fillMaxWidth().height(260.dp))
-            Spacer(Modifier.height(16.dp))
+            DemoVideo(v, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(20.dp))
             ExerciseDetails(state, fam, ref.level)
         }
     }
