@@ -213,7 +213,7 @@ class ScreenshotTest {
     }
 
     @Test
-    @Config(qualifiers = "w411dp-h3000dp-xxhdpi")
+    @Config(qualifiers = "w411dp-h3800dp-xxhdpi")
     fun stats() {
         rule.mainClock.autoAdvance = false
         val state = sampleState()
