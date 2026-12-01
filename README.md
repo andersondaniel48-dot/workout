@@ -62,3 +62,17 @@ Reminders are exact on-device alarms. The app arms one alarm for the next remind
 Android Studio Ladybug or newer, JDK 17. `./gradlew assembleDebug`.
 
 Fonts: Big Shoulders Display and Atkinson Hyperlegible, both under the SIL Open Font License.
+
+## Voice coach
+
+Turn it on in Settings → Reminders → Voice coach, or with the **Voice** chip on the workout screen. It names each exercise, reads a form tip in the first round, counts you in, counts reps, calls side switches and wraps up. Music ducks while it talks.
+
+Out of the box it uses the phone's own text-to-speech voice. For the studio-quality voice, build the voice pack once:
+
+1. In the [Google Cloud console](https://console.cloud.google.com), pick the same project Firebase created and turn on billing (Billing → Link a billing account). Text-to-Speech has a free monthly allowance; this pack is about 20,000 characters.
+2. **APIs & Services → Library → Cloud Text-to-Speech API → Enable.**
+3. **APIs & Services → Credentials → Create credentials → API key.** Edit the key, and under API restrictions choose *Restrict key* → *Cloud Text-to-Speech API*. Save.
+4. Add the key as a GitHub secret named `GOOGLE_TTS_API_KEY`.
+5. **Actions → Generate voice → Run workflow.** It synthesizes every line, commits the clips to `app/src/main/assets/voice`, and publishes a release. To try a different voice, enter another Chirp 3 HD voice name (for example `en-US-Chirp3-HD-Orus` or `en-US-Chirp3-HD-Aoede`).
+
+Re-run the workflow whenever exercises change; it only generates new or changed lines.

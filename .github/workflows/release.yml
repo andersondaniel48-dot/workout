@@ -3,6 +3,10 @@ name: Build and release
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "tools/**"
+      - "demos/**"
   workflow_dispatch:
 
 permissions:
