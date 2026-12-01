@@ -60,6 +60,8 @@ data class AppState(
     /** ISO week keys where the weekly check-in was answered. */
     val checkIns: List<String> = emptyList(),
     val dismissedAdvice: List<String> = emptyList(),
+    /** Exercise catalog version these levels were saved against. */
+    val catalog: Int = 0,
     val updatedAt: Long = 0,
 ) {
     fun record(date: String, slot: Int): SlotRecord? =

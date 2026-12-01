@@ -3,23 +3,41 @@ package dev.anderson.switchback.plan
 enum class Dose { REPS, HOLD }
 
 /**
- * One rung on a movement's ladder. Dose climbs from [base] to [top] in small
- * steps; at the top the next rung unlocks. Everything is slow tempo or an
- * isometric hold so it builds strength without getting you sweaty at your desk.
+ * One rung on an exercise ladder. The dose climbs from [base] to [top] one step
+ * at a time (one rep, or five seconds for holds). Reaching [top] unlocks the
+ * next rung, which starts back at its own [base].
  */
 data class Variant(
     val name: String,
+    /** One line shown during the set. */
     val cue: String,
+    /** How to do it well: setup, the movement, the thing people get wrong. */
+    val form: List<String>,
+    /** Animation id in assets/moves.json. */
+    val art: String,
     val dose: Dose,
     val base: Int,
     val top: Int,
     val perSide: Boolean = false,
-    /** Seconds per rep, used for pacing and time estimates. */
+    /** Seconds per rep. */
     val tempo: Int = 3,
     val gear: String? = null,
 ) {
     val increment: Int get() = if (dose == Dose.HOLD) 5 else 1
     val steps: Int get() = ((top - base) / increment).coerceAtLeast(1)
+    val unit: String get() = if (dose == Dose.HOLD) "seconds" else "reps"
+    val range: String
+        get() {
+            val r = if (dose == Dose.HOLD) "$base–${top}s" else "$base–$top reps"
+            return if (perSide) "$r each side" else r
+        }
+    val tempoNote: String?
+        get() = when {
+            dose == Dose.HOLD -> null
+            tempo >= 5 -> "Lower for ${tempo - 1} seconds"
+            tempo == 4 -> "Lower for 3 seconds"
+            else -> "Lower for 2 seconds"
+        }
 }
 
 data class Family(
@@ -30,107 +48,361 @@ data class Family(
 )
 
 object Catalog {
-    private const val DB = "20 lb dumbbell"
+    private const val DB = "Dumbbells"
     private const val BAR = "Pull-up bar"
+    private const val CHAIR = "Sturdy chair"
 
     val push = Family(
         "push", "Push-up", startLevel = 1, ladder = listOf(
-            Variant("Wall push-up", "Hands on the wall at shoulder height. Lower your chest slowly, then press away.", Dose.REPS, 8, 15, gear = "Wall"),
-            Variant("Desk push-up", "Hands on the desk edge, body in one straight line. Three seconds down, press up.", Dose.REPS, 6, 12, gear = "Desk"),
-            Variant("Kneeling push-up", "Knees down, hips in line with your shoulders. Lower until your chest is a fist from the floor.", Dose.REPS, 5, 10),
-            Variant("Push-up", "Full plank, elbows at 45 degrees. Lower under control, press the floor away.", Dose.REPS, 4, 10),
-            Variant("Slow push-up", "Four seconds down, a one-second pause at the bottom, then press up.", Dose.REPS, 4, 8, tempo = 6),
-            Variant("Feet-up push-up", "Feet on a chair, hands on the floor. Keep your ribs tucked.", Dose.REPS, 4, 10, gear = "Chair"),
+            Variant(
+                "Knee push-up", "Body straight from knees to head. Chest to a fist from the floor.",
+                listOf(
+                    "Hands just wider than your shoulders, knees on the floor.",
+                    "Keep a straight line from knees to head as you lower.",
+                    "Stop when your chest is a fist's height from the floor, then press up.",
+                ), "push_knee", Dose.REPS, 6, 15,
+            ),
+            Variant(
+                "Push-up", "One straight line, head to heels. Chest to a fist from the floor.",
+                listOf(
+                    "Hands just wider than your shoulders, fingers forward.",
+                    "Squeeze your glutes so your hips don't sag or pike.",
+                    "Elbows angle back about 45 degrees, not straight out to the sides.",
+                ), "push", Dose.REPS, 4, 12,
+            ),
+            Variant(
+                "Slow push-up", "Four seconds down, then press up.",
+                listOf(
+                    "Same setup as a push-up.",
+                    "Count four seconds on the way down; the slow part builds the strength.",
+                    "Press up in one second without your hips lagging behind.",
+                ), "push", Dose.REPS, 4, 10, tempo = 5,
+            ),
+            Variant(
+                "Decline push-up", "Feet on a chair, hands on the floor. Keep your ribs tucked.",
+                listOf(
+                    "Feet on the chair seat, hands on the floor under your shoulders.",
+                    "Brace your core so your lower back doesn't arch.",
+                    "Lower until your nose nearly touches the floor.",
+                ), "push_decline", Dose.REPS, 4, 10, gear = CHAIR,
+            ),
         )
     )
 
     val pull = Family(
         "pull", "Pull-up", ladder = listOf(
-            Variant("Dead hang", "Hang from the bar with shoulders gently pulled down. Breathe slowly.", Dose.HOLD, 15, 40, gear = BAR),
-            Variant("Scap pull", "Hang with straight arms. Squeeze your shoulder blades down to rise an inch, then lower.", Dose.REPS, 5, 10, gear = BAR),
-            Variant("Top hold", "Step up from a chair so your chin is over the bar. Hold there, then step down.", Dose.HOLD, 5, 20, gear = BAR),
-            Variant("Slow negative", "Step up to chin over bar, then lower yourself for five seconds. Step up again.", Dose.REPS, 2, 5, tempo = 7, gear = BAR),
-            Variant("Pull-up plus negative", "One pull-up, then lower slowly. Use the chair when you need it.", Dose.REPS, 1, 4, tempo = 7, gear = BAR),
-            Variant("Pull-up", "From a full hang to chin over the bar. No swinging.", Dose.REPS, 3, 8, gear = BAR),
+            Variant(
+                "Dead hang", "Hang with straight arms. Breathe slowly.",
+                listOf(
+                    "Grip the bar a little wider than your shoulders, palms facing away.",
+                    "Let your body hang straight with your feet off the floor.",
+                    "Keep your shoulders slightly pulled down, away from your ears.",
+                ), "hang", Dose.HOLD, 15, 45, gear = BAR,
+            ),
+            Variant(
+                "Scapular pull-up", "Arms stay straight. Pull your shoulders down to rise an inch.",
+                listOf(
+                    "Start from a dead hang.",
+                    "Without bending your elbows, pull your shoulder blades down and together.",
+                    "Your body rises an inch or two. Pause, then lower slowly.",
+                ), "scap", Dose.REPS, 5, 10, gear = BAR,
+            ),
+            Variant(
+                "Negative pull-up", "Start with your chin over the bar, lower for five seconds.",
+                listOf(
+                    "Step up on a chair so your chin is above the bar.",
+                    "Lift your feet and lower yourself as slowly as you can, about five seconds.",
+                    "At the bottom, step back up. Don't jump; that's where shoulders get tweaked.",
+                ), "negative", Dose.REPS, 2, 6, tempo = 7, gear = BAR,
+            ),
+            Variant(
+                "Chin-up", "Palms facing you. Pull until your chin clears the bar.",
+                listOf(
+                    "Grip shoulder-width with palms facing you. This is the easier grip.",
+                    "Pull your elbows down toward your ribs until your chin is over the bar.",
+                    "Lower all the way to straight arms before the next rep.",
+                ), "pullup", Dose.REPS, 1, 6, gear = BAR,
+            ),
+            Variant(
+                "Pull-up", "Palms facing away. No swinging.",
+                listOf(
+                    "Grip a little wider than your shoulders, palms facing away.",
+                    "Pull your chest toward the bar until your chin clears it.",
+                    "Lower under control to a full hang. No kicking or swinging.",
+                ), "pullup", Dose.REPS, 2, 8, gear = BAR,
+            ),
         )
     )
 
     val row = Family(
         "row", "Row", ladder = listOf(
-            Variant("One-arm row", "One hand on the desk, back flat. Pull the weight to your hip, squeeze, lower slowly.", Dose.REPS, 6, 12, perSide = true, gear = DB),
-            Variant("Paused row", "Same row with a two-second squeeze at the top.", Dose.REPS, 6, 10, perSide = true, tempo = 4, gear = DB),
-            Variant("Slow row", "Pull in one second, lower for four.", Dose.REPS, 6, 10, perSide = true, tempo = 5, gear = DB),
+            Variant(
+                "Dumbbell row", "Pull the weight to your hip, squeeze, lower slowly.",
+                listOf(
+                    "One hand on a chair seat, back flat, the weight hanging under your shoulder.",
+                    "Pull your elbow back toward your hip, not up toward your ear.",
+                    "Squeeze your shoulder blade for a second at the top.",
+                ), "row", Dose.REPS, 6, 12, perSide = true, gear = "$DB, $CHAIR",
+            ),
+            Variant(
+                "Slow dumbbell row", "Pull in one second, lower for four.",
+                listOf(
+                    "Same setup as the dumbbell row.",
+                    "Pause two seconds at the top with the elbow back.",
+                    "Lower for four seconds until your arm is straight.",
+                ), "row", Dose.REPS, 6, 10, perSide = true, tempo = 5, gear = "$DB, $CHAIR",
+            ),
         )
     )
 
     val biceps = Family(
         "biceps", "Curl", ladder = listOf(
-            Variant("Hammer curl", "Palms facing in, elbows pinned to your sides. Alternate arms and lower for three seconds.", Dose.REPS, 6, 12, gear = DB),
-            Variant("Curl", "Palms up, elbows still, no swinging. Alternate arms.", Dose.REPS, 6, 12, gear = DB),
-            Variant("Slow curl", "Curl up in one second, lower for four. Alternate arms.", Dose.REPS, 5, 10, tempo = 5, gear = DB),
-            Variant("Curl with a pause", "Stop for two seconds with your elbow at 90 degrees, then finish and lower.", Dose.REPS, 4, 8, tempo = 6, gear = DB),
+            Variant(
+                "Hammer curl", "Palms facing in, elbows pinned to your sides.",
+                listOf(
+                    "Stand tall with a dumbbell in each hand, palms facing your thighs.",
+                    "Curl one arm up without moving your elbow forward. Alternate arms.",
+                    "Lower all the way down; no swinging from your back.",
+                ), "curl", Dose.REPS, 6, 12, gear = DB,
+            ),
+            Variant(
+                "Dumbbell curl", "Palms up, elbows still. Alternate arms.",
+                listOf(
+                    "Palms face forward with your elbows against your sides.",
+                    "Curl until the weight is at shoulder height. Alternate arms.",
+                    "If you have to lean back to lift it, slow down instead.",
+                ), "curl", Dose.REPS, 6, 12, gear = DB,
+            ),
+            Variant(
+                "Slow dumbbell curl", "Curl up in one second, lower for four.",
+                listOf(
+                    "Same as the dumbbell curl.",
+                    "Lower for four full seconds.",
+                    "Keep your wrists straight the whole way.",
+                ), "curl", Dose.REPS, 5, 10, tempo = 5, gear = DB,
+            ),
         )
     )
 
     val triceps = Family(
         "triceps", "Triceps", ladder = listOf(
-            Variant("Chair dip, knees bent", "Hands on a sturdy chair behind you, knees bent. Lower until your elbows reach 90 degrees.", Dose.REPS, 5, 12, gear = "Chair"),
-            Variant("Overhead extension", "Hold one weight overhead with both hands. Lower it behind your head, elbows pointing forward.", Dose.REPS, 6, 12, gear = DB),
-            Variant("Close-grip desk push-up", "Hands narrow on the desk edge, elbows brushing your ribs.", Dose.REPS, 6, 12, gear = "Desk"),
-            Variant("Chair dip, legs straight", "Legs straight out in front. Lower slowly, press back up.", Dose.REPS, 6, 12, gear = "Chair"),
+            Variant(
+                "Chair dip", "Hands on the chair behind you. Lower to 90 degrees at the elbow.",
+                listOf(
+                    "Sit on the edge of a sturdy chair, hands beside your hips, then slide forward off it.",
+                    "Knees bent, feet flat. Lower until your elbows are at 90 degrees.",
+                    "Keep your back close to the chair and your shoulders down.",
+                ), "dip", Dose.REPS, 5, 12, gear = CHAIR,
+            ),
+            Variant(
+                "Overhead triceps extension", "One weight, both hands, elbows pointing forward.",
+                listOf(
+                    "Hold one dumbbell overhead with both hands under the top plate.",
+                    "Lower it behind your head by bending only at the elbows.",
+                    "Keep your elbows pointing forward, not flaring out.",
+                ), "overhead_ext", Dose.REPS, 6, 12, gear = DB,
+            ),
+            Variant(
+                "Diamond push-up", "Hands close together under your chest.",
+                listOf(
+                    "Touch your thumbs and index fingers to make a diamond under your chest.",
+                    "Keep your body in one straight line.",
+                    "Elbows brush your ribs on the way down. Drop to your knees if needed.",
+                ), "push", Dose.REPS, 3, 10,
+            ),
         )
     )
 
     val shoulders = Family(
-        "shoulders", "Press", ladder = listOf(
-            Variant("Seated press", "Sit tall. Press the weight overhead, then lower to your shoulder for three seconds.", Dose.REPS, 5, 10, perSide = true, gear = DB),
-            Variant("Standing press", "Stand, squeeze your glutes, press overhead without leaning back.", Dose.REPS, 6, 10, perSide = true, gear = DB),
-            Variant("Pike push-up", "Hips high, hands on the floor. Lower the top of your head toward the floor between your hands.", Dose.REPS, 4, 10),
-            Variant("Feet-up pike push-up", "Feet on a chair, hips stacked over your hands. Lower slowly.", Dose.REPS, 4, 8, gear = "Chair"),
+        "shoulders", "Overhead press", ladder = listOf(
+            Variant(
+                "Seated dumbbell press", "Sit tall, press overhead, lower to your shoulder.",
+                listOf(
+                    "Sit upright on a chair, dumbbell at shoulder height, palm facing forward.",
+                    "Press straight up until your arm is fully extended beside your ear.",
+                    "Lower slowly back to your shoulder. Don't arch your lower back.",
+                ), "seated_press", Dose.REPS, 5, 10, perSide = true, gear = "$DB, $CHAIR",
+            ),
+            Variant(
+                "Standing dumbbell press", "Squeeze your glutes, press without leaning back.",
+                listOf(
+                    "Stand with feet hip-width apart, weight at your shoulder.",
+                    "Squeeze your glutes and brace your stomach.",
+                    "Press overhead, finishing with your bicep next to your ear.",
+                ), "standing_press", Dose.REPS, 6, 10, perSide = true, gear = DB,
+            ),
+            Variant(
+                "Pike push-up", "Hips high, lower the top of your head toward the floor.",
+                listOf(
+                    "Start in a push-up, then walk your feet in so your hips point up.",
+                    "Bend your elbows to bring the top of your head toward the floor between your hands.",
+                    "Press back up. Keep your hips high the whole time.",
+                ), "pike", Dose.REPS, 4, 10,
+            ),
         )
     )
 
     val core = Family(
         "core", "Core", ladder = listOf(
-            Variant("Dead bug", "On your back, low back pressed down. Reach the opposite arm and leg out slowly.", Dose.REPS, 5, 10, perSide = true),
-            Variant("Forearm plank", "Forearms down, squeeze your glutes, ribs down. Breathe.", Dose.HOLD, 15, 45),
-            Variant("Hollow tuck", "On your back, knees tucked, shoulders off the floor, low back pinned.", Dose.HOLD, 15, 30),
-            Variant("Hanging knee raise", "Hang, then bring your knees to hip height without swinging.", Dose.REPS, 5, 10, gear = BAR),
-            Variant("Hanging leg raise", "Hang, then lift straight legs as high as you can control.", Dose.REPS, 4, 10, gear = BAR),
+            Variant(
+                "Dead bug", "Low back pressed down. Reach opposite arm and leg away.",
+                listOf(
+                    "Lie on your back, arms up, knees bent at 90 degrees above your hips.",
+                    "Slowly straighten one leg and reach the opposite arm overhead.",
+                    "Keep your lower back pressed into the floor the whole time.",
+                ), "dead_bug", Dose.REPS, 5, 10, perSide = true,
+            ),
+            Variant(
+                "Plank", "Forearms down, squeeze your glutes, breathe.",
+                listOf(
+                    "Elbows under your shoulders, forearms flat.",
+                    "Make one straight line from head to heels.",
+                    "Squeeze your glutes and pull your belly button in.",
+                ), "plank", Dose.HOLD, 20, 60,
+            ),
+            Variant(
+                "Hollow hold", "Low back pinned, shoulders and legs off the floor.",
+                listOf(
+                    "Lie on your back, arms overhead, legs straight.",
+                    "Lift your shoulders and legs a few inches off the floor.",
+                    "Press your lower back into the floor. Bend your knees to make it easier.",
+                ), "hollow", Dose.HOLD, 15, 40,
+            ),
+            Variant(
+                "Hanging knee raise", "Hang, then bring your knees to hip height.",
+                listOf(
+                    "Hang from the bar with straight arms.",
+                    "Bring your knees up to hip height without swinging.",
+                    "Lower slowly so your legs don't swing back.",
+                ), "knee_raise", Dose.REPS, 5, 12, gear = BAR,
+            ),
+            Variant(
+                "Hanging leg raise", "Straight legs up to hip height.",
+                listOf(
+                    "Hang from the bar with straight arms.",
+                    "Keep your legs straight and raise them to hip height.",
+                    "Lower for two seconds. Stop if you start swinging.",
+                ), "leg_raise", Dose.REPS, 4, 10, gear = BAR,
+            ),
         )
     )
 
     val side = Family(
         "side", "Side core", ladder = listOf(
-            Variant("Bird dog", "On all fours, reach the opposite arm and leg long. Hold two seconds.", Dose.REPS, 4, 8, perSide = true, tempo = 4),
-            Variant("Side plank on knees", "Elbow under shoulder, knees bent, hips lifted in a straight line.", Dose.HOLD, 15, 30, perSide = true),
-            Variant("Side plank", "Feet stacked, hips high. Hold still.", Dose.HOLD, 15, 35, perSide = true),
-            Variant("Side plank reach-through", "From a side plank, thread your top arm under your body, then reach to the ceiling.", Dose.REPS, 5, 10, perSide = true),
+            Variant(
+                "Bird dog", "Reach opposite arm and leg long. Hold two seconds.",
+                listOf(
+                    "On hands and knees, hands under shoulders, knees under hips.",
+                    "Reach one arm forward and the opposite leg straight back.",
+                    "Hold for two seconds without your hips tipping, then switch.",
+                ), "bird_dog", Dose.REPS, 4, 8, perSide = true, tempo = 4,
+            ),
+            Variant(
+                "Side plank on knees", "Elbow under shoulder, hips lifted.",
+                listOf(
+                    "Lie on your side with your elbow under your shoulder and knees bent.",
+                    "Lift your hips so your body is straight from knees to head.",
+                    "Don't let your hips sag toward the floor.",
+                ), "side_plank_knee", Dose.HOLD, 15, 30, perSide = true,
+            ),
+            Variant(
+                "Side plank", "Feet stacked, hips high, hold still.",
+                listOf(
+                    "Elbow under your shoulder, legs straight with feet stacked.",
+                    "Lift your hips into one straight line from feet to head.",
+                    "Reach your top arm to the ceiling if you want it harder.",
+                ), "side_plank", Dose.HOLD, 15, 45, perSide = true,
+            ),
         )
     )
 
     val squat = Family(
-        "squat", "Ski legs", ladder = listOf(
-            Variant("Wall sit", "Back flat on the wall, thighs toward parallel. Weight in your heels, like a low tuck.", Dose.HOLD, 20, 45, gear = "Wall"),
-            Variant("Goblet squat", "Hold the weight at your chest. Sit down for three seconds, stand up.", Dose.REPS, 6, 12, tempo = 4, gear = DB),
-            Variant("Goblet wall sit", "Wall sit holding the weight at your chest.", Dose.HOLD, 20, 50, gear = DB),
-            Variant("Split squat hold", "Long stride, back knee just above the floor. Hold.", Dose.HOLD, 15, 30, perSide = true),
-            Variant("Bulgarian split squat", "Back foot on a chair. Lower for three seconds, stand up.", Dose.REPS, 5, 10, perSide = true, tempo = 4, gear = "Chair"),
+        "squat", "Squat", ladder = listOf(
+            Variant(
+                "Wall sit", "Back flat on the wall, thighs parallel to the floor.",
+                listOf(
+                    "Lean your back on a wall and walk your feet out.",
+                    "Slide down until your thighs are parallel to the floor and knees are over your ankles.",
+                    "Weight in your heels. This is the burn you feel on long runs.",
+                ), "wall_sit", Dose.HOLD, 20, 60,
+            ),
+            Variant(
+                "Goblet squat", "Weight at your chest. Sit down for three seconds.",
+                listOf(
+                    "Hold one dumbbell vertically against your chest, feet shoulder-width apart.",
+                    "Sit your hips back and down until your thighs are parallel to the floor.",
+                    "Keep your chest up and your knees pointing over your toes.",
+                ), "goblet_squat", Dose.REPS, 6, 15, tempo = 4, gear = DB,
+            ),
+            Variant(
+                "Split squat", "Long stride. Lower your back knee toward the floor.",
+                listOf(
+                    "Stand in a long stride, back heel lifted.",
+                    "Drop straight down until your back knee is just above the floor.",
+                    "Drive up through your front heel. Keep your torso upright.",
+                ), "split_squat", Dose.REPS, 5, 10, perSide = true, tempo = 4,
+            ),
+            Variant(
+                "Bulgarian split squat", "Back foot on a chair. Lower for three seconds.",
+                listOf(
+                    "Put the top of your back foot on a chair seat behind you.",
+                    "Lower until your front thigh is parallel to the floor.",
+                    "Front knee tracks over your toes. Push up through your front heel.",
+                ), "bulgarian", Dose.REPS, 5, 10, perSide = true, tempo = 4, gear = CHAIR,
+            ),
         )
     )
 
     val lateral = Family(
-        "lateral", "Edges", ladder = listOf(
-            Variant("Lateral lunge", "Step wide, sit back into one hip with the other leg straight. Push back to center.", Dose.REPS, 4, 8, perSide = true),
-            Variant("Ski stance balance", "Stand on one leg, knee soft, reach the other foot back. Steady like a long carve.", Dose.HOLD, 20, 40, perSide = true),
-            Variant("Weighted lateral lunge", "Lateral lunge holding the weight at your chest.", Dose.REPS, 5, 8, perSide = true, gear = DB),
-            Variant("Slow skater", "Step, don't hop, diagonally back into a single-leg bend. Hold one second, switch.", Dose.REPS, 6, 12, perSide = true),
-            Variant("Single-leg RDL", "Weight in the opposite hand. Hinge on one leg, back flat, then stand tall.", Dose.REPS, 5, 10, perSide = true, tempo = 4, gear = DB),
+        "lateral", "Lateral and balance", ladder = listOf(
+            Variant(
+                "Lateral lunge", "Step wide, sit into one hip. Other leg straight.",
+                listOf(
+                    "Stand with your feet very wide.",
+                    "Shift your weight to one side, bending that knee and sitting your hips back.",
+                    "Keep the other leg straight and both feet flat. Push back to center.",
+                ), "lateral_lunge", Dose.REPS, 4, 8, perSide = true,
+            ),
+            Variant(
+                "Single-leg balance", "Stand on one leg, knee soft. Steady like a long carve.",
+                listOf(
+                    "Stand on one leg with the knee slightly bent.",
+                    "Reach the other foot back and hold your arms out for balance.",
+                    "Keep your hips level. Look at one spot to steady yourself.",
+                ), "balance", Dose.HOLD, 20, 45, perSide = true,
+            ),
+            Variant(
+                "Goblet lateral lunge", "Lateral lunge holding the weight at your chest.",
+                listOf(
+                    "Hold one dumbbell at your chest, feet wide.",
+                    "Sit into one hip until that thigh is nearly parallel to the floor.",
+                    "Keep your chest up and push back to center.",
+                ), "lateral_lunge_db", Dose.REPS, 5, 10, perSide = true, gear = DB,
+            ),
+            Variant(
+                "Single-leg Romanian deadlift", "Hinge on one leg, back flat, then stand tall.",
+                listOf(
+                    "Stand on one leg with a dumbbell in the opposite hand.",
+                    "Hinge forward at the hip while your free leg reaches straight back.",
+                    "Stop when your body is near parallel to the floor, then stand up tall.",
+                ), "sl_rdl", Dose.REPS, 5, 10, perSide = true, tempo = 4, gear = DB,
+            ),
         )
     )
 
     val all: List<Family> = listOf(push, pull, row, biceps, triceps, shoulders, core, side, squat, lateral)
     private val byId = all.associateBy { it.id }
 
+    /** Grouped for the path screen. */
+    val groups: List<Pair<String, List<Family>>> = listOf(
+        "Upper body" to listOf(push, pull, row, shoulders),
+        "Arms" to listOf(biceps, triceps),
+        "Core" to listOf(core, side),
+        "Ski legs" to listOf(squat, lateral),
+    )
+
     operator fun get(id: String): Family = byId.getValue(id)
+
+    /** Bump when ladders change so saved levels get reset to the new starting points. */
+    const val VERSION = 2
 }

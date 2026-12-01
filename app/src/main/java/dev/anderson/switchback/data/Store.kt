@@ -1,6 +1,7 @@
 package dev.anderson.switchback.data
 
 import android.content.Context
+import dev.anderson.switchback.plan.Catalog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,8 +29,12 @@ class Store(context: Context) {
     /** Replace everything (cloud restore). Keeps the incoming timestamp. */
     @Synchronized
     fun replace(state: AppState) {
-        commit(state)
+        commit(migrate(state))
     }
+
+    /** Ladders changed: start every exercise fresh at its new starting rung. History is kept. */
+    private fun migrate(s: AppState): AppState =
+        if (s.catalog < Catalog.VERSION) s.copy(families = emptyMap(), catalog = Catalog.VERSION) else s
 
     private fun commit(next: AppState) {
         _state.value = next
@@ -38,8 +43,8 @@ class Store(context: Context) {
     }
 
     private fun load(): AppState = runCatching {
-        if (file.exists()) AppJson.decodeFromString(AppState.serializer(), file.readText()) else AppState()
-    }.getOrDefault(AppState())
+        migrate(if (file.exists()) AppJson.decodeFromString(AppState.serializer(), file.readText()) else AppState())
+    }.getOrDefault(AppState(catalog = Catalog.VERSION))
 
     private fun save(state: AppState) {
         runCatching {

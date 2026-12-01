@@ -256,6 +256,7 @@ fun PlayerScreen(
 @Composable
 private fun SegmentView(seg: Segment, elapsedMs: Long, next: Segment?) {
     val v = seg.move.variant
+    val art = Art.moves(LocalContext.current)[v.art]
     val remaining = (seg.seconds - (elapsedMs / 1000).toInt()).coerceAtLeast(0)
     Column(
         Modifier
@@ -266,9 +267,11 @@ private fun SegmentView(seg: Segment, elapsedMs: Long, next: Segment?) {
     ) {
         when (seg.kind) {
             SegKind.READY -> {
+                MoveArt(v, Modifier.fillMaxWidth().height(220.dp), night = true)
+                Spacer(Modifier.height(12.dp))
                 Text("Next up", style = Type.smallBold, color = Sb.Glacier)
-                Spacer(Modifier.height(8.dp))
-                Text(v.name, style = Type.hero, color = Sb.Snow, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(4.dp))
+                Text(v.name, style = Type.title, color = Sb.Snow, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     PisteMark(seg.move.grade, size = 14.dp, onDark = true)
@@ -290,6 +293,15 @@ private fun SegmentView(seg: Segment, elapsedMs: Long, next: Segment?) {
                 Text("$remaining", style = Type.giant, color = Sb.Beacon)
             }
             SegKind.WORK -> {
+                val tempoMsArt = v.tempo * 1000L
+                val withinArt = (elapsedMs % tempoMsArt).toFloat() / tempoMsArt
+                MoveArt(
+                    v,
+                    Modifier.fillMaxWidth().height(180.dp),
+                    night = true,
+                    time = if (v.dose == Dose.REPS && art != null) Art.repTime(art, withinArt, v.tempo) else null,
+                )
+                Spacer(Modifier.height(12.dp))
                 Text(v.name, style = Type.title, color = Sb.Snow, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (seg.move.sides > 1) {
                     Text(if (seg.side == 1) "First side" else "Second side", style = Type.body, color = Sb.GlacierFaint)
@@ -302,7 +314,9 @@ private fun SegmentView(seg: Segment, elapsedMs: Long, next: Segment?) {
                     val tempoMs = v.tempo * 1000L
                     val rep = ((elapsedMs / tempoMs) + 1).toInt().coerceAtMost(seg.move.dose)
                     val within = (elapsedMs % tempoMs).toFloat() / tempoMs
-                    val lowering = within < (v.tempo - 1f) / v.tempo
+                    val drive = (1f / v.tempo).coerceIn(0.2f, 0.5f)
+                    val driveFirst = art?.let { Art.driveFirst(it) } ?: false
+                    val inDrive = if (driveFirst) within < drive else within >= 1f - drive
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text("$rep", style = Type.giant, color = Sb.Snow)
                         Text(" of ${seg.move.dose}", style = Type.lead, color = Sb.GlacierFaint, modifier = Modifier.padding(bottom = 22.dp))
@@ -310,7 +324,7 @@ private fun SegmentView(seg: Segment, elapsedMs: Long, next: Segment?) {
                     Spacer(Modifier.height(8.dp))
                     TempoBar(within)
                     Spacer(Modifier.height(8.dp))
-                    Text(if (lowering) "Control" else "Drive", style = Type.bodyBold, color = Sb.Snow)
+                    Text(if (inDrive) "Drive" else "Control", style = Type.bodyBold, color = Sb.Snow)
                 }
                 Spacer(Modifier.height(20.dp))
                 Text(v.cue, style = Type.body, color = Sb.Ice)

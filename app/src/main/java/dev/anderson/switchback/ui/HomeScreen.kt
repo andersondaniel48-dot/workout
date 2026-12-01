@@ -92,6 +92,7 @@ fun HomeScreen(
     store: Store,
     onStart: (LocalDate, Int, Boolean) -> Unit,
     onSettings: () -> Unit,
+    onPath: () -> Unit = {},
 ) {
     val now = rememberNow()
     val today = now.toLocalDate()
@@ -101,6 +102,7 @@ fun HomeScreen(
     val phase = Planner.phase(today, s)
     val slots = remember(state, now) { Planner.day(state, today, now) }
     var skipTarget by remember { mutableStateOf<SlotView?>(null) }
+    var demo by remember { mutableStateOf<RungRef?>(null) }
     val appContext = LocalContext.current.applicationContext
 
     Column(
@@ -135,6 +137,8 @@ fun HomeScreen(
             Text(statusLine(climb.daysLeft, chain, climb), style = Type.lead, color = Sb.Ink)
             Spacer(Modifier.height(8.dp))
             Text(paceLine(climb), style = Type.small, color = Sb.InkSoft)
+            Spacer(Modifier.height(14.dp))
+            QuietButton("See your path and how you level up", onPath)
 
             Planner.advice(state, today)?.let { advice ->
                 Spacer(Modifier.height(24.dp))
@@ -181,6 +185,7 @@ fun HomeScreen(
                         onStart = { mini -> onStart(slot.date, slot.slot, mini) },
                         onSnooze = { ActionReceiver.snooze(appContext, slot.date, slot.slot) },
                         onSkip = { skipTarget = slot },
+                        onDemo = { demo = it },
                     )
                 }
             }
@@ -193,6 +198,8 @@ fun HomeScreen(
             Spacer(Modifier.navigationBarsPadding())
         }
     }
+
+    demo?.let { ref -> ExerciseSheet(state, ref) { demo = null } }
 
     skipTarget?.let { target ->
         SkipSheet(
@@ -341,6 +348,7 @@ private fun SlotRow(
     onStart: (Boolean) -> Unit,
     onSnooze: () -> Unit,
     onSkip: () -> Unit,
+    onDemo: (RungRef) -> Unit,
 ) {
     val session = remember(state, view.date, view.slot) { Planner.buildSession(state, view.date, view.slot) }
     val open = view.state == SlotState.OPEN
@@ -403,9 +411,19 @@ private fun SlotRow(
         if (open) {
             Spacer(Modifier.height(16.dp))
             session.moves.forEach { m ->
-                Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(role = Role.Button) { onDemo(RungRef(m.familyId, m.level)) }
+                        .padding(vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Box(Modifier.width(92.dp)) { PisteMark(m.grade, size = 12.dp) }
-                    Text(m.variant.name, style = Type.body, color = Sb.Ink, modifier = Modifier.weight(1f))
+                    Column(Modifier.weight(1f)) {
+                        Text(m.variant.name, style = Type.body, color = Sb.Ink)
+                        Text("See how", style = Type.smallBold, color = Sb.PisteBlue)
+                    }
                     Text(m.doseLabel, style = Type.small, color = Sb.InkSoft)
                 }
             }

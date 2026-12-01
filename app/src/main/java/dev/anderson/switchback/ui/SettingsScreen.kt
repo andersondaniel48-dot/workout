@@ -411,6 +411,8 @@ private fun ToggleRow(title: String, detail: String, checked: Boolean, onChange:
 
 @Composable
 private fun LadderBlock(state: AppState, store: Store) {
+    var demo by remember { mutableStateOf<RungRef?>(null) }
+    demo?.let { ref -> ExerciseSheet(state, ref) { demo = null } }
     Text(
         "Each exercise climbs its own ladder from your ratings. If something starts too hard or too easy, move it here.",
         style = Type.small,
@@ -423,7 +425,7 @@ private fun LadderBlock(state: AppState, store: Store) {
         val v = fam.ladder[level]
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(30.dp)) { PisteMark(Planner.grade(fam.id, level), size = 12.dp) }
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).clickable(role = Role.Button) { demo = RungRef(fam.id, level) }) {
                 Text(v.name, style = Type.bodyBold, color = Sb.Ink)
                 Text("${fam.name}, step ${level + 1} of ${fam.ladder.size}", style = Type.small, color = Sb.InkSoft)
             }

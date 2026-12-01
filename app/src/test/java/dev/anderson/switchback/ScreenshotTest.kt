@@ -3,6 +3,25 @@ package dev.anderson.switchback
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import dev.anderson.switchback.plan.Catalog
+import dev.anderson.switchback.ui.Art
+import dev.anderson.switchback.ui.ExerciseDetails
+import dev.anderson.switchback.ui.MoveArt
+import dev.anderson.switchback.ui.PathScreen
+import dev.anderson.switchback.ui.Sb
+import dev.anderson.switchback.ui.Type
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
@@ -161,6 +180,64 @@ class ScreenshotTest {
         snap("settings")
     }
 
+    @Test
+    @Config(qualifiers = "w411dp-h3200dp-xxhdpi")
+    fun path() {
+        rule.mainClock.autoAdvance = false
+        val state = sampleState()
+        rule.setContent { SwitchbackTheme { PathScreen(state) {} } }
+        snap("path")
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1100dp-xxhdpi")
+    fun exerciseDetail() {
+        rule.mainClock.autoAdvance = false
+        val state = sampleState()
+        val fam = Catalog.pull
+        rule.setContent {
+            SwitchbackTheme {
+                Column(Modifier.fillMaxSize().background(Sb.Snow).padding(24.dp)) {
+                    MoveArt(fam.ladder[2], Modifier.fillMaxWidth().height(260.dp))
+                    ExerciseDetails(state, fam, 2)
+                }
+            }
+        }
+        snap("exercise-detail")
+    }
+
+    private fun artGrid(name: String, atTurn: Boolean) {
+        rule.mainClock.autoAdvance = false
+        val variants = Catalog.all.flatMap { it.ladder }
+        rule.setContent {
+            val moves = Art.moves(LocalContext.current)
+            SwitchbackTheme {
+                Column(Modifier.fillMaxSize().background(Sb.Snow)) {
+                    variants.chunked(3).forEach { row ->
+                        Row {
+                            row.forEach { v ->
+                                Column(Modifier.width(137.dp).padding(4.dp)) {
+                                    MoveArt(v, Modifier.fillMaxWidth().height(110.dp), time = if (atTurn) moves[v.art]?.turn ?: 0f else 0f)
+                                    Text(v.name, style = Type.small)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        snap(name)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2200dp-xxhdpi")
+    fun artStart() = artGrid("art-start", false)
+
+    @Test
+    @Config(qualifiers = "w411dp-h2200dp-xxhdpi")
+    fun artTurn() = artGrid("art-turn", true)
+
     @Suppress("unused")
     private val stamp = LocalDateTime.now()
 }
+
