@@ -37,7 +37,7 @@ def knee_push(t, hs, hand_x=None):
     sh = shoulder_of(hip, th)
     hx2 = hand_x if hand_x is not None else sh[0]
     arm = arm_to(hip, th, (hx2, -0.015), ELB)
-    leg = [round(th + 180, 2), 186, -100]
+    leg = [round(th + 180, 2), 186, 168]
     return pose(t, hip, th, arm, None, leg, None, head=th - 4)
 kt = knee_push(0, 0.31); khx = shoulder_of(kt["hip"], kt["torso"])[0]
 M["push_knee"] = dict(order="down", turn=0.6, focus=["aN", "aF", "chest"],
@@ -58,7 +58,7 @@ def pike(t, depth, hand_x=None):
     tor = math.degrees(math.asin(max(-1, min(1, (sh_y - hip[1]) / L["sh_at"]))))
     sh = shoulder_of(hip, tor)
     hx2 = hand_x if hand_x is not None else sh[0] + 0.03
-    arm = arm_to(hip, tor, (hx2, -0.015), -1)
+    arm = arm_to(hip, tor, (hx2, -0.015), 1)
     leg = leg_to(hip, ankle, -1, 75)
     return pose(t, hip, tor, arm, None, leg, None, head=tor + 20)
 _pk = pike(0, 0)
@@ -113,14 +113,14 @@ M["row"] = dict(order="up", turn=0.35, focus=["aN"], db=["N"],
 # ---------- arms ----------
 def curl(t, f):
     return standing(t, aN=[94, f], aF=[94, 92])
-M["curl"] = dict(order="up", turn=0.35, focus=["aN"], db=["N"], frames=[curl(0, 92), curl(0.35, -88), curl(1, 92)])
+M["curl"] = dict(order="up", turn=0.35, focus=["aN"], db=["N"], frames=[curl(0, 92), curl(0.35, -58), curl(1, 92)])
 
 def dip(t, low):
     chair_x = -0.42
     hand = (-0.17, CH_Y - 0.02)
     hip = (-0.08, -0.16 if low else -0.31)
     tor = -88
-    aN = arm_to(hip, tor, hand, -1)
+    aN = arm_to(hip, tor, hand, 1)
     lN = leg_to(hip, (0.32, -0.03), -1, 0)
     return pose(t, hip, tor, aN, None, lN, None, head=-82)
 M["dip"] = dict(order="down", turn=0.6, focus=["aN", "aF"],
@@ -128,7 +128,7 @@ M["dip"] = dict(order="down", turn=0.6, focus=["aN", "aF"],
                 frames=[dip(0, False), dip(0.6, True), dip(1, False)])
 
 def overhead(t, low):
-    return standing(t, aN=[-100, 108 if low else -94], aF=[-100, 108 if low else -94])
+    return standing(t, aN=[-84, 128 if low else -86], aF=[-84, 128 if low else -86])
 M["overhead_ext"] = dict(order="down", turn=0.6, focus=["aN", "aF"], db=["N"],
                          frames=[overhead(0, False), overhead(0.6, True), overhead(1, False)])
 
@@ -137,10 +137,23 @@ def seated(t, aN, aF=None):
     lN = [2, 90, 0]
     return pose(t, hip, -90, aN, aF, lN, None, head=-90)
 SEAT = dict(type="chair", x=-0.12, y=CH_Y, w=0.30, back="left")
+def press_arm(hip, tor, k):
+    """Hand rises straight up over the shoulder; the elbow stays in front of it."""
+    sh = shoulder_of(hip, tor)
+    rise = (L["ua"] + L["fa"] - 0.01) * k
+    target = (sh[0] + 0.03, sh[1] - 0.005 - rise)
+    if k < 0.05:
+        return [75, -80]
+    return arm_to(hip, tor, target, 1)
+
+SEAT_HIP = (0.0, CH_Y - 0.05)
+def press_frames(make, hip):
+    ks = [(0, 0), (0.12, 0.35), (0.24, 0.75), (0.35, 1.0), (0.55, 0.7), (0.78, 0.3), (1, 0)]
+    return [make(t, press_arm(hip, -90, k)) for t, k in ks]
 M["seated_press"] = dict(order="up", turn=0.35, focus=["aN"], db=["N"], props=[SEAT],
-                         frames=[seated(0, [118, -100], [118, -100]), seated(0.35, [-92, -90], [118, -100]), seated(1, [118, -100], [118, -100])])
+                         frames=press_frames(lambda t, a: seated(t, a, [75, -80]), SEAT_HIP))
 M["standing_press"] = dict(order="up", turn=0.35, focus=["aN"], db=["N"],
-                           frames=[standing(0, aN=[118, -100], aF=[118, -100]), standing(0.35, aN=[-92, -90], aF=[118, -100]), standing(1, aN=[118, -100], aF=[118, -100])])
+                           frames=press_frames(lambda t, a: standing(t, aN=a, aF=[75, -80]), STAND_HIP))
 
 # ---------- core ----------
 def supine(t, hipy=-0.06, tor=0, aN=None, aF=None, lN=None, lF=None, head=None):
@@ -163,7 +176,7 @@ def forearm_plank(t, sag=0.0):
 M["plank"] = dict(order="down", turn=0.5, focus=["torso"], frames=[forearm_plank(0)])
 
 M["hollow"] = dict(order="down", turn=0.5, focus=["torso", "lN", "lF"],
-                   frames=[supine(0, hipy=-0.08, tor=-14, aN=[-22, -18], aF=[-22, -18], lN=[194, 194, 175], head=-20)])
+                   frames=[supine(0, hipy=-0.08, tor=-14, aN=[-22, -18], aF=[-22, -18], lN=[194, 194, 206], head=-20)])
 
 def all_fours(t, ext):
     hip = (0.0, -0.40)
@@ -209,12 +222,12 @@ def squat(t, depth, goblet=True):
     hip = (-0.02 - 0.20 * depth, -0.50 + 0.27 * depth)
     tor = -90 + 30 * depth
     lN = leg_to(hip, ankle, -1, 0)
-    arms = [72, -110] if goblet else ARMS_DOWN
+    arms = [68, -80] if goblet else ARMS_DOWN
     return pose(t, hip, tor, arms, None, lN, None, head=-90 + 12 * depth)
 M["goblet_squat"] = dict(order="down", turn=0.6, focus=["lN", "lF"], db=["N"],
                          frames=[squat(0, 0), squat(0.6, 1), squat(1, 0)])
 
-def split(t, depth, back_ankle=(-0.30, -0.08), back_foot=200, front=(0.21, -0.03), hip_x=-0.03, top_y=-0.44):
+def split(t, depth, back_ankle=(-0.30, -0.08), back_foot=62, front=(0.21, -0.03), hip_x=-0.03, top_y=-0.44):
     hip = (hip_x, top_y + (-0.255 - top_y) * depth)
     lN = leg_to(hip, front, -1, 0)
     lF = leg_to(hip, back_ankle, -1, back_foot)
@@ -230,8 +243,11 @@ def lateral(t, depth, goblet=False):
     hip = (0.0 + 0.22 * depth, -0.44 + 0.16 * depth)
     lN = leg_to(hip, r_ankle, 1, -10)
     lF = leg_to(hip, l_ankle, -1, 190)
-    arms = [72, -110] if goblet else [80, -60]
-    return pose(t, hip, -90 + 6 * depth, arms, [100, 120] if not goblet else arms, lN, lF, head=-90)
+    # Front-on: hands together in front of the chest (holding the weight for the goblet version).
+    tor = -90 + 6 * depth
+    aN = [tor + 150, tor + 301]
+    aF = [tor + 210, tor + 59]
+    return pose(t, hip, tor, aN, aF, lN, lF, head=-90)
 M["lateral_lunge"] = dict(order="down", turn=0.6, focus=["lN", "lF"], front=True,
                           frames=[lateral(0, 0), lateral(0.6, 1), lateral(1, 0)])
 
@@ -241,7 +257,7 @@ M["lateral_lunge_db"] = dict(order="down", turn=0.6, focus=["lN", "lF"], front=T
 def balance(t, sway):
     hip = (0.0, -0.49)
     lN = leg_to(hip, (0.0, -0.03), -1, 0)
-    return pose(t, hip, -84 + sway, [20, 10], [20, 10], lN, [130, 160, 170], head=-84)
+    return pose(t, hip, -84 + sway, [20, 10], [20, 10], lN, [130, 160, 108], head=-84)
 M["balance"] = dict(order="down", turn=0.5, focus=["lN"], frames=[balance(0, 0)])
 
 def rdl(t, depth):
@@ -249,7 +265,7 @@ def rdl(t, depth):
     hip = (-0.05 * depth, -0.49 + 0.02 * depth)
     lN = leg_to(hip, ankle, -1, 0)
     tor = -90 + 80 * depth
-    lF = [100 + 78 * depth, 112 + 66 * depth, 150 + 30 * depth]
+    lF = [100 + 78 * depth, 112 + 66 * depth, 52 + 66 * depth]
     return pose(t, hip, tor, [90, 90], [90, 90], lN, lF, head=tor - 8)
 M["sl_rdl"] = dict(order="down", turn=0.6, focus=["lN", "torso"], db=["N"],
                    frames=[rdl(0, 0), rdl(0.6, 1), rdl(1, 0)])

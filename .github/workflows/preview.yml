@@ -19,6 +19,11 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Anatomy check on exercise animations
+        run: |
+          pip install --quiet pillow
+          cd tools/art && python3 author.py && python3 check.py
+
       - name: Unit tests and screen renders
         run: |
           chmod +x gradlew
