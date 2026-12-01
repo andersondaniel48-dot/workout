@@ -18,6 +18,7 @@ import dev.anderson.switchback.notify.Reminders
 import dev.anderson.switchback.ui.HomeScreen
 import dev.anderson.switchback.ui.OnboardingScreen
 import dev.anderson.switchback.ui.PathScreen
+import dev.anderson.switchback.ui.StatsScreen
 import dev.anderson.switchback.ui.PlayerScreen
 import dev.anderson.switchback.ui.SettingsScreen
 import dev.anderson.switchback.ui.SwitchbackTheme
@@ -29,6 +30,7 @@ sealed interface Screen {
     data object Home : Screen
     data object Settings : Screen
     data object Path : Screen
+    data object Stats : Screen
     data class Player(val date: LocalDate, val slot: Int, val mini: Boolean) : Screen
 }
 
@@ -116,7 +118,7 @@ private fun Root(pending: Screen?, consumed: () -> Unit) {
         return
     }
 
-    BackHandler(enabled = screen == Screen.Settings || screen == Screen.Path) { screen = Screen.Home }
+    BackHandler(enabled = screen == Screen.Settings || screen == Screen.Path || screen == Screen.Stats) { screen = Screen.Home }
 
     when (val s = screen) {
         Screen.Home -> HomeScreen(
@@ -125,7 +127,9 @@ private fun Root(pending: Screen?, consumed: () -> Unit) {
             onStart = { date, slot, mini -> screen = Screen.Player(date, slot, mini) },
             onSettings = { screen = Screen.Settings },
             onPath = { screen = Screen.Path },
+            onStats = { screen = Screen.Stats },
         )
+        Screen.Stats -> StatsScreen(state = state, onBack = { screen = Screen.Home })
         Screen.Path -> PathScreen(state = state, onBack = { screen = Screen.Home })
         Screen.Settings -> SettingsScreen(state = state, store = app.store, onBack = { screen = Screen.Home })
         is Screen.Player -> PlayerScreen(

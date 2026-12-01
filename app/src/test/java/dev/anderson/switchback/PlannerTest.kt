@@ -111,6 +111,28 @@ class PlannerTest {
     }
 
     @Test
+    fun statsAddUp() {
+        var state = base
+        val d = LocalDate.of(2026, 12, 1)
+        state = Planner.logSession(state, Planner.buildSession(state, d, 0), Status.DONE, emptyMap(), seconds = 200)
+        state = Planner.logSession(state, Planner.buildSession(state, d, 1), Status.MINI, seconds = 60)
+        state = Planner.logSession(state, Planner.buildSession(state, d.plusDays(1), 0), Status.SKIPPED, reason = "Sore")
+        state = Planner.logSession(state, Planner.buildSession(state, d.plusDays(1), 1), Status.DONE, emptyMap(), seconds = 220)
+        val now = d.plusDays(1).atTime(23, 0)
+        val past = dev.anderson.switchback.plan.Stats.past(state, now)
+        assertEquals(4, past.size)
+        assertEquals(2, dev.anderson.switchback.plan.Stats.longestChain(past, now.toLocalDate()))
+        assertEquals(0.75f, dev.anderson.switchback.plan.Stats.showUpRate(past, d)!!, 0.001f)
+        val totals = dev.anderson.switchback.plan.Stats.totals(state)
+        assertEquals(2, totals.sessions)
+        assertEquals(1, totals.minis)
+        assertEquals(8, totals.minutes)
+        assertTrue(totals.reps > 0)
+        val trends = dev.anderson.switchback.plan.Stats.trends(state)
+        assertTrue(trends.isNotEmpty())
+    }
+
+    @Test
     fun everyExerciseHasADemoClip() {
         val missing = Catalog.all.flatMap { it.ladder }
             .map { dev.anderson.switchback.ui.Demos.clipId(it) }

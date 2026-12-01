@@ -33,6 +33,21 @@ data class FamilyProgress(
     val last: String? = null,
 )
 
+/** What was actually done for one exercise in a session, kept for stats. */
+@Serializable
+data class MoveLog(
+    /** Exercise family id. */
+    val f: String,
+    /** Rung on the ladder. */
+    val l: Int,
+    /** Step within the rung before this session. */
+    val s: Int = 0,
+    /** Reps, or seconds for holds, per side per round. */
+    val d: Int,
+    val sides: Int = 1,
+    val hold: Boolean = false,
+)
+
 @Serializable
 data class SlotRecord(
     val date: String,
@@ -43,6 +58,8 @@ data class SlotRecord(
     val reason: String? = null,
     val seconds: Int = 0,
     val at: Long = 0,
+    val moves: List<MoveLog> = emptyList(),
+    val rounds: Int = 0,
 )
 
 @Serializable

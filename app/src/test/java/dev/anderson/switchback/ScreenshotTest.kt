@@ -185,6 +185,15 @@ class ScreenshotTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h3000dp-xxhdpi")
+    fun stats() {
+        rule.mainClock.autoAdvance = false
+        val state = sampleState()
+        rule.setContent { SwitchbackTheme { dev.anderson.switchback.ui.StatsScreen(state) {} } }
+        snap("stats")
+    }
+
+    @Test
     @Config(qualifiers = "w411dp-h3200dp-xxhdpi")
     fun path() {
         rule.mainClock.autoAdvance = false

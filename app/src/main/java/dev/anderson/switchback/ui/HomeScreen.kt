@@ -100,6 +100,7 @@ fun HomeScreen(
     onStart: (LocalDate, Int, Boolean) -> Unit,
     onSettings: () -> Unit,
     onPath: () -> Unit = {},
+    onStats: () -> Unit = {},
 ) {
     val now = rememberNow()
     val today = now.toLocalDate()
@@ -146,7 +147,10 @@ fun HomeScreen(
             Spacer(Modifier.height(8.dp))
             Text(paceLine(climb), style = Type.small, color = Sb.InkSoft)
             Spacer(Modifier.height(14.dp))
-            QuietButton("See your path and how you level up", onPath)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                QuietButton("Your path", onPath)
+                QuietButton("Stats", onStats)
+            }
 
             Planner.advice(state, today)?.let { advice ->
                 Spacer(Modifier.height(24.dp))

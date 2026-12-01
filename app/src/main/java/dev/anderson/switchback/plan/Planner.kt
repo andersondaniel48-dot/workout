@@ -2,6 +2,7 @@ package dev.anderson.switchback.plan
 
 import dev.anderson.switchback.data.AppState
 import dev.anderson.switchback.data.FamilyProgress
+import dev.anderson.switchback.data.MoveLog
 import dev.anderson.switchback.data.Rating
 import dev.anderson.switchback.data.Settings
 import dev.anderson.switchback.data.SlotRecord
@@ -280,6 +281,7 @@ object Planner {
         reason: String? = null,
     ): AppState {
         val date = session.date.toString()
+        val worked = status == Status.DONE || status == Status.MINI
         val rec = SlotRecord(
             date = date,
             slot = session.slot,
@@ -289,6 +291,17 @@ object Planner {
             reason = reason,
             seconds = seconds,
             at = System.currentTimeMillis(),
+            moves = if (worked) session.moves.map { m ->
+                MoveLog(
+                    f = m.familyId,
+                    l = m.level,
+                    s = progressFor(state, m.familyId).step,
+                    d = m.dose,
+                    sides = m.sides,
+                    hold = m.variant.dose == Dose.HOLD,
+                )
+            } else emptyList(),
+            rounds = if (worked) session.rounds else 0,
         )
         var families = state.families
         if (status == Status.DONE) {
