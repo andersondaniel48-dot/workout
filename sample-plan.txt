@@ -1,0 +1,129 @@
+TUESDAY 2026-12-01  Base camp
+  10:30  Push + core  2 rounds  215s
+      Push-up: 4 reps @ 3.0s/rep
+      Seated dumbbell press: 5 each side @ 2.5s/rep
+      Dead bug: 5 each side @ 3.0s/rep
+      timeline: ready 10s | work 12s (4) | ready 10s | work 13s (5) | switch 4s | work 13s (5) | ready 12s | work 30s (10) | ready 19s | work 12s (4) | ready 10s | work 13s (5) | switch 4s | work 13s (5) | ready 12s | work 30s (10)
+  15:00  Pull + arms  2 rounds  172s
+      Dead hang: 15s hold @ 3.0s/rep
+      Hammer curl: 5 each arm @ 2.5s/rep
+      Chair dip: 5 reps @ 2.5s/rep
+      timeline: ready 9s | work 15s (15) | ready 9s | work 25s (10) | ready 11s | work 13s (5) | ready 18s | work 15s (15) | ready 9s | work 25s (10) | ready 11s | work 13s (5)
+WEDNESDAY 2026-12-02  Base camp
+  10:30  Ski legs  2 rounds  219s
+      Wall sit: 20s hold @ 3.0s/rep
+      Lateral lunge: 4 each side @ 3.0s/rep
+      Bird dog: 4 each side @ 4.0s/rep
+      timeline: ready 9s | work 20s (20) | ready 9s | work 24s (8) | ready 11s | work 32s (8) | ready 18s | work 20s (20) | ready 9s | work 24s (8) | ready 11s | work 32s (8)
+  15:00  Push + core  2 rounds  207s
+      Push-up: 5 reps @ 3.0s/rep
+      Chair dip: 6 reps @ 2.5s/rep
+      Dead bug: 6 each side @ 3.0s/rep
+      timeline: ready 10s | work 15s (5) | ready 11s | work 15s (6) | ready 12s | work 36s (12) | ready 19s | work 15s (5) | ready 11s | work 15s (6) | ready 12s | work 36s (12)
+THURSDAY 2026-12-03  Base camp
+  10:30  Pull + arms  2 rounds  239s
+      Dead hang: 20s hold @ 3.0s/rep
+      Hammer curl: 6 each arm @ 2.5s/rep
+      Dumbbell row: 6 each side @ 2.5s/rep
+      timeline: ready 9s | work 20s (20) | ready 9s | work 30s (12) | ready 11s | work 15s (6) | switch 6s | work 15s (6) | ready 18s | work 20s (20) | ready 9s | work 30s (12) | ready 11s | work 15s (6) | switch 6s | work 15s (6)
+  15:00  Ski legs  2 rounds  257s
+      Wall sit: 25s hold @ 3.0s/rep
+      Lateral lunge: 5 each side @ 3.0s/rep
+      Bird dog: 5 each side @ 4.0s/rep
+      timeline: ready 9s | work 25s (25) | ready 9s | work 30s (10) | ready 11s | work 40s (10) | ready 18s | work 25s (25) | ready 9s | work 30s (10) | ready 11s | work 40s (10)
+FRIDAY 2026-12-04  Base camp
+  10:30  Push + core  2 rounds  261s
+      Push-up: 6 reps @ 3.0s/rep
+      Seated dumbbell press: 6 each side @ 2.5s/rep
+      Dead bug: 7 each side @ 3.0s/rep
+      timeline: ready 10s | work 18s (6) | ready 10s | work 15s (6) | switch 4s | work 15s (6) | ready 12s | work 42s (14) | ready 19s | work 18s (6) | ready 10s | work 15s (6) | switch 4s | work 15s (6) | ready 12s | work 42s (14)
+  15:00  Pull + arms  2 rounds  222s
+      Dead hang: 25s hold @ 3.0s/rep
+      Hammer curl: 7 each arm @ 2.5s/rep
+      Chair dip: 7 reps @ 2.5s/rep
+      timeline: ready 9s | work 25s (25) | ready 9s | work 35s (14) | ready 11s | work 18s (7) | ready 18s | work 25s (25) | ready 9s | work 35s (14) | ready 11s | work 18s (7)
+SATURDAY 2026-12-05  Base camp
+  10:30  Ski legs  2 rounds  279s
+      Wall sit: 30s hold @ 3.0s/rep
+      Lateral lunge: 6 each side @ 3.0s/rep
+      Bird dog: 5 each side @ 4.0s/rep
+      timeline: ready 9s | work 30s (30) | ready 9s | work 36s (12) | ready 11s | work 40s (10) | ready 18s | work 30s (30) | ready 9s | work 36s (12) | ready 11s | work 40s (10)
+SUNDAY 2026-12-06  Base camp
+MONDAY 2026-12-07  Base camp
+  10:30  Push + core  2 rounds  195s
+      Push-up: 7 reps @ 3.0s/rep
+      Chair dip: 8 reps @ 2.5s/rep
+      Plank: 20s hold @ 3.0s/rep
+      timeline: ready 10s | work 21s (7) | ready 11s | work 20s (8) | ready 11s | work 20s (20) | ready 19s | work 21s (7) | ready 11s | work 20s (8) | ready 11s | work 20s (20)
+  15:00  Pull + arms  2 rounds  289s
+      Dead hang: 30s hold @ 3.0s/rep
+      Hammer curl: 8 each arm @ 2.5s/rep
+      Dumbbell row: 7 each side @ 2.5s/rep
+      timeline: ready 9s | work 30s (30) | ready 9s | work 40s (16) | ready 11s | work 18s (7) | switch 6s | work 18s (7) | ready 18s | work 30s (30) | ready 9s | work 40s (16) | ready 11s | work 18s (7) | switch 6s | work 18s (7)
+TUESDAY 2026-12-08  Base camp
+  10:30  Ski legs  2 rounds  285s
+      Wall sit: 35s hold @ 3.0s/rep
+      Lateral lunge: 6 each side @ 3.0s/rep
+      Side plank on knees: 15s each side @ 3.0s/rep
+      timeline: ready 9s | work 35s (35) | ready 9s | work 36s (12) | ready 11s | work 15s (15) | switch 8s | work 15s (15) | ready 18s | work 35s (35) | ready 9s | work 36s (12) | ready 11s | work 15s (15) | switch 8s | work 15s (15)
+  15:00  Push + core  2 rounds  247s
+      Push-up: 8 reps @ 3.0s/rep
+      Seated dumbbell press: 7 each side @ 2.5s/rep
+      Plank: 25s hold @ 3.0s/rep
+      timeline: ready 10s | work 24s (8) | ready 10s | work 18s (7) | switch 4s | work 18s (7) | ready 11s | work 25s (25) | ready 19s | work 24s (8) | ready 10s | work 18s (7) | switch 4s | work 18s (7) | ready 11s | work 25s (25)
+WEDNESDAY 2026-12-09  Base camp
+  10:30  Pull + arms  2 rounds  272s
+      Dead hang: 35s hold @ 3.0s/rep
+      Hammer curl: 9 each arm @ 2.5s/rep
+      Chair dip: 9 reps @ 2.5s/rep
+      timeline: ready 9s | work 35s (35) | ready 9s | work 45s (18) | ready 11s | work 23s (9) | ready 18s | work 35s (35) | ready 9s | work 45s (18) | ready 11s | work 23s (9)
+  15:00  Ski legs  2 rounds  281s
+      Wall sit: 35s hold @ 3.0s/rep
+      Single-leg balance: 15s each side @ 3.0s/rep
+      Side plank on knees: 15s each side @ 3.0s/rep
+      timeline: ready 9s | work 35s (35) | ready 9s | work 15s (15) | switch 4s | work 15s (15) | ready 11s | work 15s (15) | switch 8s | work 15s (15) | ready 18s | work 35s (35) | ready 9s | work 15s (15) | switch 4s | work 15s (15) | ready 11s | work 15s (15) | switch 8s | work 15s (15)
+THURSDAY 2026-12-10  Base camp
+  10:30  Push + core  2 rounds  237s
+      Push-up: 9 reps @ 3.0s/rep
+      Chair dip: 10 reps @ 2.5s/rep
+      Plank: 30s hold @ 3.0s/rep
+      timeline: ready 10s | work 27s (9) | ready 11s | work 25s (10) | ready 11s | work 30s (30) | ready 19s | work 27s (9) | ready 11s | work 25s (10) | ready 11s | work 30s (30)
+  15:00  Pull + arms  2 rounds  289s
+      Dead hang: 40s hold @ 3.0s/rep
+      Dumbbell curl: 5 each arm @ 2.5s/rep
+      Dumbbell row: 8 each side @ 2.5s/rep
+      timeline: ready 9s | work 40s (40) | ready 9s | work 25s (10) | ready 11s | work 20s (8) | switch 6s | work 20s (8) | ready 18s | work 40s (40) | ready 9s | work 25s (10) | ready 11s | work 20s (8) | switch 6s | work 20s (8)
+FRIDAY 2026-12-11  Base camp
+  10:30  Ski legs  2 rounds  281s
+      Wall sit: 35s hold @ 3.0s/rep
+      Single-leg balance: 15s each side @ 3.0s/rep
+      Side plank on knees: 15s each side @ 3.0s/rep
+      timeline: ready 9s | work 35s (35) | ready 9s | work 15s (15) | switch 4s | work 15s (15) | ready 11s | work 15s (15) | switch 8s | work 15s (15) | ready 18s | work 35s (35) | ready 9s | work 15s (15) | switch 4s | work 15s (15) | ready 11s | work 15s (15) | switch 8s | work 15s (15)
+  15:00  Push + core  2 rounds  289s
+      Push-up: 10 reps @ 3.0s/rep
+      Seated dumbbell press: 8 each side @ 2.5s/rep
+      Plank: 35s hold @ 3.0s/rep
+      timeline: ready 10s | work 30s (10) | ready 10s | work 20s (8) | switch 4s | work 20s (8) | ready 11s | work 35s (35) | ready 19s | work 30s (10) | ready 10s | work 20s (8) | switch 4s | work 20s (8) | ready 11s | work 35s (35)
+SATURDAY 2026-12-12  Base camp
+  10:30  Pull + arms  2 rounds  272s
+      Dead hang: 45s hold @ 3.0s/rep
+      Dumbbell curl: 6 each arm @ 2.5s/rep
+      Chair dip: 11 reps @ 2.5s/rep
+      timeline: ready 9s | work 45s (45) | ready 9s | work 30s (12) | ready 11s | work 28s (11) | ready 18s | work 45s (45) | ready 9s | work 30s (12) | ready 11s | work 28s (11)
+SUNDAY 2026-12-13  Base camp
+MONDAY 2026-12-14  Base camp
+  10:30  Ski legs  2 rounds  281s
+      Wall sit: 35s hold @ 3.0s/rep
+      Single-leg balance: 15s each side @ 3.0s/rep
+      Side plank on knees: 15s each side @ 3.0s/rep
+      timeline: ready 9s | work 35s (35) | ready 9s | work 15s (15) | switch 4s | work 15s (15) | ready 11s | work 15s (15) | switch 8s | work 15s (15) | ready 18s | work 35s (35) | ready 9s | work 15s (15) | switch 4s | work 15s (15) | ready 11s | work 15s (15) | switch 8s | work 15s (15)
+  15:00  Push + core  2 rounds  279s
+      Push-up: 11 reps @ 3.0s/rep
+      Chair dip: 12 reps @ 2.5s/rep
+      Plank: 40s hold @ 3.0s/rep
+      timeline: ready 10s | work 33s (11) | ready 11s | work 30s (12) | ready 11s | work 40s (40) | ready 19s | work 33s (11) | ready 11s | work 30s (12) | ready 11s | work 40s (40)
+
+Ski block sample (Jan 12):
+      Ski legs: Wall sit: 35s hold
+      Ski legs: Single-leg balance: 15s each side
+      Ski legs: Side plank: 15s each side
