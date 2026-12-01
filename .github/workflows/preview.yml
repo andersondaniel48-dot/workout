@@ -2,7 +2,7 @@ name: Tests and previews
 
 on:
   push:
-    branches: [main]
+    branches-ignore: [screenshots]
   workflow_dispatch:
 
 permissions:

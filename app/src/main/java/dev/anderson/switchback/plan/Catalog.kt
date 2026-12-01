@@ -34,7 +34,8 @@ data class Variant(
     val tempoNote: String?
         get() = when {
             dose == Dose.HOLD -> null
-            tempo >= 5 -> "Lower for ${tempo - 1} seconds"
+            tempo >= 7 -> "Lower for 5 seconds"
+            tempo >= 5 -> "Lower for 4 seconds"
             tempo == 4 -> "Lower for 3 seconds"
             else -> "Lower for 2 seconds"
         }

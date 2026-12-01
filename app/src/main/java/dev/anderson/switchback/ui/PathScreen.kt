@@ -230,7 +230,7 @@ private fun Ladder(state: AppState, fam: Family, onOpen: (Int) -> Unit) {
                 )
                 Text(
                     when {
-                        done -> "Done. ${v.range}"
+                        done -> "Behind you. ${v.range}"
                         here -> v.range
                         else -> "Unlocks after ${fam.ladder[i - 1].name.lowercase()}. ${v.range}"
                     },

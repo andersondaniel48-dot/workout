@@ -143,7 +143,7 @@ M["standing_press"] = dict(order="up", turn=0.35, focus=["aN"], db=["N"],
 # ---------- core ----------
 def supine(t, hipy=-0.06, tor=0, aN=None, aF=None, lN=None, lF=None, head=None):
     return pose(t, (0.0, hipy), tor, aN or [-90, -90], aF, lN or [-90, 180, -90], lF, head=head if head is not None else tor)
-M["dead_bug"] = dict(order="down", turn=0.5, focus=["lN", "aF"],
+M["dead_bug"] = dict(order="down", turn=0.5, focus=["lN", "aF"], front=True,
                      frames=[supine(0, aN=[-88, -88], aF=[-88, -88], lN=[-90, 180, -90], lF=[-90, 180, -90]),
                              supine(0.5, aN=[-88, -88], aF=[-10, -8], lN=[176, 178, -90], lF=[-90, 180, -90]),
                              supine(1, aN=[-88, -88], aF=[-88, -88], lN=[-90, 180, -90], lF=[-90, 180, -90])])
@@ -177,7 +177,7 @@ def all_fours(t, ext):
         lN = [178, 180, 120]
         aF = [-6, -6]
     return pose(t, hip, tor, aN, aF, lN, lF, head=tor - 4)
-M["bird_dog"] = dict(order="up", turn=0.4, focus=["lN", "aF"],
+M["bird_dog"] = dict(order="up", turn=0.4, focus=["lN", "aF"], front=True,
                      frames=[all_fours(0, False), all_fours(0.4, True), all_fours(1, False)])
 
 def side_plank(t, knees):
