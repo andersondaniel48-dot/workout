@@ -145,7 +145,12 @@ fun HomeScreen(
         Column(Modifier.padding(horizontal = 24.dp)) {
             Text(statusLine(state, chain, today), style = Type.lead, color = Sb.Ink)
             Spacer(Modifier.height(8.dp))
-            Text(paceLine(climb), style = Type.small, color = Sb.InkSoft)
+            Text(
+                if (Planner.goalOver(s, today)) "Finished that climb with ${climb.done} of ${climb.total} sessions done."
+                else paceLine(climb),
+                style = Type.small,
+                color = Sb.InkSoft,
+            )
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 QuietButton("Your path", onPath)

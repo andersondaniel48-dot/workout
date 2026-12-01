@@ -196,11 +196,14 @@ fun TopoMap(
         val you = g.trailPoint(p)
         drawCircle(paper, radius = 10f * density, center = you)
         drawCircle(Sb.Beacon, radius = 7f * density, center = you)
-        val youLayout = measurer.measure("You", youStyle)
-        drawText(
-            youLayout,
-            topLeft = Offset(you.x - youLayout.size.width / 2f, you.y - 14f * density - youLayout.size.height),
-        )
+        // At the summit the flag says it all.
+        if (p < 0.97f) {
+            val youLayout = measurer.measure("You", youStyle)
+            drawText(
+                youLayout,
+                topLeft = Offset(you.x - youLayout.size.width / 2f, you.y - 14f * density - youLayout.size.height),
+            )
+        }
     }
 }
 
