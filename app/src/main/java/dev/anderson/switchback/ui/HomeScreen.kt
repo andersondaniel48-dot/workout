@@ -489,8 +489,8 @@ private fun SlotRow(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                QuietButton("60 seconds", { onStart(true) })
-                QuietButton("Snooze 15 min", onSnooze)
+                QuietButton("60 sec", { onStart(true) })
+                QuietButton("Snooze", onSnooze)
                 QuietButton("Skip", onSkip, color = Sb.InkSoft)
             }
         }

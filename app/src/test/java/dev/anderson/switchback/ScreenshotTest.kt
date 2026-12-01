@@ -110,6 +110,17 @@ class ScreenshotTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h1600dp-xxhdpi")
+    fun homeAfterTrip() {
+        rule.mainClock.autoAdvance = false
+        val base = sampleState()
+        val state = base.copy(settings = base.settings.copy(tripDate = LocalDate.now().minusDays(8).toString(), startDate = LocalDate.now().minusDays(60).toString()))
+        val store = store(state)
+        rule.setContent { SwitchbackTheme { HomeScreen(store.state.value, store, { _, _, _ -> }, {}) } }
+        snap("home-after-trip")
+    }
+
+    @Test
     fun homeFirstScreen() {
         rule.mainClock.autoAdvance = false
         val store = store(sampleState())
