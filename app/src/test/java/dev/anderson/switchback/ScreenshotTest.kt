@@ -2,10 +2,9 @@ package dev.anderson.switchback
 
 import android.app.Application
 import android.graphics.Bitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
+import android.graphics.Canvas
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import dev.anderson.switchback.data.AppState
 import dev.anderson.switchback.data.Rating
@@ -37,7 +36,7 @@ import java.time.LocalDateTime
 @Config(sdk = [34], application = Application::class, qualifiers = "w411dp-h891dp-xxhdpi")
 class ScreenshotTest {
     @get:Rule
-    val rule = createComposeRule()
+    val rule = createAndroidComposeRule<ComponentActivity>()
 
     private fun sampleState(): AppState {
         val today = LocalDate.now()
@@ -62,10 +61,14 @@ class ScreenshotTest {
 
     private fun snap(name: String) {
         rule.mainClock.advanceTimeBy(5_000)
-        val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
-        val dir = File("build/screens")
-        dir.mkdirs()
-        FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        rule.runOnUiThread {
+            val view = rule.activity.window.decorView
+            val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(bmp))
+            val dir = File("build/screens")
+            dir.mkdirs()
+            FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
     }
 
     private fun store(state: AppState): Store {
