@@ -110,7 +110,7 @@ fun SettingsScreen(state: AppState, store: Store, onBack: () -> Unit) {
         }
         Column(Modifier.padding(horizontal = 24.dp)) {
             Section("Account") { AccountBlock(store) }
-            Section("Trip") { TripBlock(state, store) }
+            Section("Goal") { TripBlock(state, store) }
             Section("Schedule") { ScheduleBlock(state, store) }
             Section("Reminders") { ReminderBlock(state, store) }
             Section("Exercise levels") { LadderBlock(state, store) }
@@ -216,10 +216,18 @@ fun AccountBlock(store: Store) {
 @Composable
 fun TripBlock(state: AppState, store: Store) {
     var picking by remember { mutableStateOf(false) }
-    val trip = Planner.trip(state.settings)
-    SettingRow("First day on the mountain", trip.format(DateTimeFormatter.ofPattern("MMM d, yyyy"))) { picking = true }
+    val s = state.settings
+    val ski = s.goal == dev.anderson.switchback.data.Goal.SKI
+    val trip = Planner.trip(s)
+    Segmented(listOf("Ski trip" to ski, "Strength block" to !ski)) { i ->
+        val goal = if (i == 0) dev.anderson.switchback.data.Goal.SKI else dev.anderson.switchback.data.Goal.STRENGTH
+        store.update { it.copy(settings = it.settings.copy(goal = goal)) }
+    }
+    Spacer(Modifier.height(8.dp))
+    SettingRow(if (ski) "First day on the mountain" else "Block ends", trip.format(DateTimeFormatter.ofPattern("MMM d, yyyy"))) { picking = true }
     Text(
-        "The last three weeks before this date shift toward ski legs, and the final week tapers.",
+        if (ski) "The three weeks before this date shift toward ski legs, the final week tapers, and the trip week itself has no sessions."
+        else "Upper body, arms and core lead the block, with a lighter final week.",
         style = Type.small,
         color = Sb.InkSoft,
     )
@@ -391,6 +399,11 @@ private fun ReminderBlock(state: AppState, store: Store) {
         "If a session is still open, you get a nudge 20 minutes later and a last call at 50.",
         state.settings.nudges,
     ) { on -> store.update { it.copy(settings = it.settings.copy(nudges = on)) } }
+    ToggleRow(
+        "Sound during sessions",
+        "A soft tick on each rep, a lighter cue when it's time to push, and a chime when you finish. Uses media volume.",
+        state.settings.sound,
+    ) { on -> store.update { it.copy(settings = it.settings.copy(sound = on)) } }
     ToggleRow(
         "Vibration during sessions",
         "A tick on each rep and in the last three seconds of a hold.",

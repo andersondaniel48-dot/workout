@@ -104,7 +104,11 @@ fun PathScreen(state: AppState, onBack: () -> Unit) {
             Spacer(Modifier.height(36.dp))
             Text("Phases", style = Type.heading, color = Sb.Ink)
             Spacer(Modifier.height(14.dp))
-            PhaseTimeline(state)
+            if (Planner.goalOver(state.settings)) {
+                Text(Phase.AFTER.blurb, style = Type.body, color = Sb.Ink)
+            } else {
+                PhaseTimeline(state)
+            }
 
             Catalog.groups.forEach { (group, families) ->
                 Spacer(Modifier.height(40.dp))
@@ -136,13 +140,7 @@ private fun PhaseTimeline(state: AppState) {
     val start = Planner.start(s)
     val trip = Planner.trip(s)
     val today = LocalDate.now()
-    val bounds = listOf(
-        Phase.BASE to (start to trip.minusDays(36)),
-        Phase.BUILD to (trip.minusDays(35) to trip.minusDays(22)),
-        Phase.PEAK to (trip.minusDays(21) to trip.minusDays(8)),
-        Phase.TAPER to (trip.minusDays(7) to trip.minusDays(1)),
-    ).filter { (_, r) -> !r.second.isBefore(start) }
-        .map { (p, r) -> p to ((if (r.first.isBefore(start)) start else r.first) to r.second) }
+    val bounds = Planner.phases(s).map { it.phase to (it.from to it.to) }
     val total = bounds.sumOf { (_, r) -> ChronoUnit.DAYS.between(r.first, r.second) + 1 }.coerceAtLeast(1)
     val current = Planner.phase(today, s)
 

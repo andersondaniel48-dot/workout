@@ -10,6 +10,9 @@ enum class Status { DONE, MINI, SKIPPED, FROZEN }
 enum class Rating { EASY, SOLID, BRUTAL }
 
 @Serializable
+enum class Goal { SKI, STRENGTH }
+
+@Serializable
 data class Settings(
     /** First day on the mountain. */
     val tripDate: String = "2027-01-25",
@@ -23,6 +26,12 @@ data class Settings(
     val saturdaySnacks: Int = 1,
     val nudges: Boolean = true,
     val haptics: Boolean = true,
+    /** Soft audio cues during sessions. Off unless turned on. */
+    val sound: Boolean = false,
+    /** SKI counts down to a trip; STRENGTH runs a block that ends on [tripDate]. */
+    val goal: Goal = Goal.SKI,
+    /** First day ever trained. Chains and stats run from here even when a new block starts. */
+    val originDate: String = "",
 )
 
 @Serializable
@@ -77,6 +86,8 @@ data class AppState(
     /** ISO week keys where the weekly check-in was answered. */
     val checkIns: List<String> = emptyList(),
     val dismissedAdvice: List<String> = emptyList(),
+    /** Goal end date whose "what's next" card has been answered. */
+    val goalHandled: String? = null,
     /** Exercise catalog version these levels were saved against. */
     val catalog: Int = 0,
     val updatedAt: Long = 0,

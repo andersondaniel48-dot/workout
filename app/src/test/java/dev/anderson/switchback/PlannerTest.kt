@@ -111,6 +111,26 @@ class PlannerTest {
     }
 
     @Test
+    fun tripWeekHasNoSessionsAndBlocksCarryOn() {
+        // Trip starts Monday Jan 25: that week is off.
+        assertTrue(Planner.slotsFor(LocalDate.of(2027, 1, 26), settings).isEmpty())
+        assertTrue(Planner.slotsFor(LocalDate.of(2027, 2, 1), settings).isNotEmpty())
+        assertTrue(Planner.goalOver(settings, LocalDate.of(2027, 2, 1)))
+
+        // A strength block after the trip keeps the chain running from the first ever day.
+        var state = base.copy(settings = settings.copy(originDate = start.toString()))
+        val d = LocalDate.of(2026, 12, 1)
+        state = Planner.logSession(state, Planner.buildSession(state, d, 0), Status.DONE, emptyMap())
+        state = Planner.logSession(state, Planner.buildSession(state, d, 1), Status.DONE, emptyMap())
+        state = state.copy(settings = state.settings.copy(goal = dev.anderson.switchback.data.Goal.STRENGTH, startDate = "2026-12-02", tripDate = "2027-01-27"))
+        assertEquals(2, Planner.chain(state, LocalDate.of(2026, 12, 2)))
+        assertEquals(Phase.STRENGTH, Planner.phase(LocalDate.of(2026, 12, 10), state.settings))
+        assertEquals(Phase.DELOAD, Planner.phase(LocalDate.of(2027, 1, 22), state.settings))
+        val spans = Planner.phases(state.settings)
+        assertEquals(listOf(Phase.STRENGTH, Phase.DELOAD), spans.map { it.phase })
+    }
+
+    @Test
     fun statsAddUp() {
         var state = base
         val d = LocalDate.of(2026, 12, 1)

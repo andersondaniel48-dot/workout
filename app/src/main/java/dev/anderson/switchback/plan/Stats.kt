@@ -50,7 +50,7 @@ object Stats {
         val s = state.settings
         val today = now.toLocalDate()
         val out = mutableListOf<PastSlot>()
-        var d = Planner.start(s)
+        var d = Planner.origin(s)
         while (!d.isAfter(today)) {
             Planner.slotsFor(d, s).forEachIndexed { i, t ->
                 val rec = state.record(d.toString(), i)
@@ -85,7 +85,7 @@ object Stats {
 
     fun weeks(state: AppState, past: List<PastSlot>, today: LocalDate, count: Int = 8): List<WeekStat> {
         val thisMonday = today.minusDays((today.dayOfWeek.value - 1).toLong())
-        val start = Planner.start(state.settings)
+        val start = Planner.origin(state.settings)
         return (count - 1 downTo 0).map { back ->
             val monday = thisMonday.minusWeeks(back.toLong())
             var planned = 0
@@ -107,7 +107,7 @@ object Stats {
     /** One cell per day from the Monday of the first week through this Sunday. */
     fun days(state: AppState, past: List<PastSlot>, today: LocalDate): List<DayStat> {
         val s = state.settings
-        val start = Planner.start(s)
+        val start = Planner.origin(s)
         val first = start.minusDays((start.dayOfWeek.value - 1).toLong())
         val last = today.plusDays((7 - today.dayOfWeek.value).toLong())
         val byDate = past.groupBy { it.date }

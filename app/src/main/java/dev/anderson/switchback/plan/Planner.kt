@@ -2,6 +2,7 @@ package dev.anderson.switchback.plan
 
 import dev.anderson.switchback.data.AppState
 import dev.anderson.switchback.data.FamilyProgress
+import dev.anderson.switchback.data.Goal
 import dev.anderson.switchback.data.MoveLog
 import dev.anderson.switchback.data.Rating
 import dev.anderson.switchback.data.Settings
@@ -30,11 +31,18 @@ enum class Phase(val label: String, val blurb: String, val rotation: List<Sessio
         listOf(SessionType.A, SessionType.C, SessionType.B, SessionType.C), 1f),
     PEAK("Ski block", "Half your sessions are ski legs now. Hold the low positions longer.",
         listOf(SessionType.C, SessionType.A, SessionType.C, SessionType.B), 1f),
-    TAPER("Taper", "Lighter doses so your legs are fresh for the first chair.",
+    TAPER("Taper", "Lighter doses so your legs are fresh for first chair.",
         listOf(SessionType.C, SessionType.A, SessionType.B), 0.8f),
-    AFTER("Maintenance", "Back from the mountain. Keep the chain going.",
+    AFTER("Maintenance", "Holding what you built: every exercise keeps climbing, legs every third session.",
         listOf(SessionType.A, SessionType.B, SessionType.C), 1f),
+    STRENGTH("Strength block", "Upper body, arms and core lead; legs every fifth session to hold your base.",
+        listOf(SessionType.A, SessionType.B, SessionType.A, SessionType.B, SessionType.C), 1f),
+    DELOAD("Lighter week", "Doses drop 15% so the next block starts fresh.",
+        listOf(SessionType.A, SessionType.B, SessionType.C), 0.85f),
 }
+
+/** A stretch of the calendar in one phase. */
+data class PhaseSpan(val phase: Phase, val from: LocalDate, val to: LocalDate)
 
 enum class Grade { GREEN, BLUE, BLACK, DOUBLE }
 
@@ -107,8 +115,16 @@ object Planner {
     fun slotsFor(date: LocalDate, s: Settings): List<LocalTime> {
         val dow = date.dayOfWeek
         if (dow == DayOfWeek.SUNDAY || dow.value !in s.weekdays) return emptyList()
+        if (onTrip(date, s)) return emptyList()
         val t = times(s)
         return if (dow == DayOfWeek.SATURDAY) t.take(s.saturdaySnacks.coerceIn(0, t.size)) else t
+    }
+
+    /** The ski week itself: no sessions scheduled, no reminders, nothing to miss. */
+    fun onTrip(date: LocalDate, s: Settings): Boolean {
+        if (s.goal != Goal.SKI) return false
+        val trip = trip(s)
+        return !date.isBefore(trip) && date.isBefore(trip.plusDays(7))
     }
 
     fun start(s: Settings): LocalDate =
@@ -118,14 +134,74 @@ object Planner {
     fun trip(s: Settings): LocalDate =
         runCatching { LocalDate.parse(s.tripDate) }.getOrDefault(LocalDate.of(2027, 1, 25))
 
+    /** First day ever trained; chains and stats count from here. */
+    fun origin(s: Settings): LocalDate =
+        s.originDate.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            ?.let { minOf(it, start(s)) } ?: start(s)
+
+    fun goalOver(s: Settings, today: LocalDate = LocalDate.now()): Boolean = !today.isBefore(trip(s).plusDays(if (s.goal == Goal.SKI) 7 else 0))
+
     fun phase(date: LocalDate, s: Settings): Phase {
         val d = ChronoUnit.DAYS.between(date, trip(s))
+        if (s.goal == Goal.STRENGTH) {
+            return when {
+                d < 0 -> Phase.AFTER
+                d <= 7 -> Phase.DELOAD
+                else -> Phase.STRENGTH
+            }
+        }
         return when {
             d < 0 -> Phase.AFTER
             d <= 7 -> Phase.TAPER
             d <= 21 -> Phase.PEAK
             d <= 35 -> Phase.BUILD
             else -> Phase.BASE
+        }
+    }
+
+    /** The phases between the start of this block and its end date, for the timeline. */
+    fun phases(s: Settings): List<PhaseSpan> {
+        val start = start(s)
+        val end = trip(s).minusDays(1)
+        if (end.isBefore(start)) return emptyList()
+        val out = mutableListOf<PhaseSpan>()
+        var d = start
+        var cur = phase(d, s)
+        var from = d
+        while (!d.isAfter(end)) {
+            val p = phase(d, s)
+            if (p != cur) {
+                out += PhaseSpan(cur, from, d.minusDays(1))
+                cur = p
+                from = d
+            }
+            d = d.plusDays(1)
+        }
+        out += PhaseSpan(cur, from, end)
+        return out
+    }
+
+    /** Words for the end of the current goal. */
+    fun summitLabel(s: Settings): String {
+        val date = trip(s).format(java.time.format.DateTimeFormatter.ofPattern("MMM d"))
+        return if (s.goal == Goal.SKI) "First chair, $date" else "Block ends, $date"
+    }
+
+    fun countdown(s: Settings, today: LocalDate = LocalDate.now()): String? {
+        val days = ChronoUnit.DAYS.between(today, trip(s))
+        return when (s.goal) {
+            Goal.SKI -> when {
+                days > 1 -> "$days days to first chair."
+                days == 1L -> "First chair is tomorrow."
+                days == 0L -> "First chair is today. Go ski."
+                days > -7 -> "On the mountain this week. Sessions are optional; ski hard."
+                else -> null
+            }
+            Goal.STRENGTH -> when {
+                days > 1 -> "$days days left in this block."
+                days == 1L -> "Last day of this block."
+                else -> null
+            }
         }
     }
 
@@ -349,7 +425,7 @@ object Planner {
 
     fun chain(state: AppState, today: LocalDate = LocalDate.now()): Int {
         val s = state.settings
-        val start = start(s)
+        val start = origin(s)
         var count = 0
         var d = today
         while (!d.isBefore(start)) {

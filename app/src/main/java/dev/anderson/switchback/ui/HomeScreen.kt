@@ -125,7 +125,7 @@ fun HomeScreen(
                 progress = climb.progress,
                 expected = climb.expected,
                 weeks = climb.weeks,
-                summitLabel = "First chair, ${Planner.trip(s).format(shortMonthDay)}",
+                summitLabel = Planner.summitLabel(s),
                 modifier = Modifier.fillMaxSize(),
             )
             Row(
@@ -143,7 +143,7 @@ fun HomeScreen(
         }
 
         Column(Modifier.padding(horizontal = 24.dp)) {
-            Text(statusLine(climb.daysLeft, chain, climb), style = Type.lead, color = Sb.Ink)
+            Text(statusLine(state, chain, today), style = Type.lead, color = Sb.Ink)
             Spacer(Modifier.height(8.dp))
             Text(paceLine(climb), style = Type.small, color = Sb.InkSoft)
             Spacer(Modifier.height(14.dp))
@@ -167,6 +167,11 @@ fun HomeScreen(
                     },
                     onDismiss = { store.update { it.copy(dismissedAdvice = it.dismissedAdvice + advice.id) } },
                 )
+            }
+
+            if (Planner.goalOver(s, today) && state.goalHandled != s.tripDate) {
+                Spacer(Modifier.height(24.dp))
+                WhatsNext(state, store, today)
             }
 
             if (!Reminders.canPost(appContext)) {
@@ -269,19 +274,15 @@ fun HomeScreen(
     }
 }
 
-private fun statusLine(daysLeft: Long, chain: Int, climb: dev.anderson.switchback.plan.Climb): String {
-    val trip = when {
-        daysLeft > 1 -> "$daysLeft days to first chair."
-        daysLeft == 1L -> "First chair is tomorrow."
-        daysLeft == 0L -> "First chair is today. Go ski."
-        else -> "Back from the mountain."
-    }
+private fun statusLine(state: AppState, chain: Int, today: LocalDate): String {
     val chainText = when {
         chain == 0 -> "Start a chain today."
         chain == 1 -> "Chain of 1."
         else -> "Chain of $chain."
     }
-    return "$chainText $trip"
+    val goal = Planner.countdown(state.settings, today)
+        ?: if (state.settings.goal == dev.anderson.switchback.data.Goal.SKI) "Back from the mountain." else "Block complete."
+    return "$chainText $goal"
 }
 
 private fun paceLine(climb: dev.anderson.switchback.plan.Climb): String {
@@ -361,7 +362,11 @@ private fun ClosedDay(state: AppState, today: LocalDate) {
     }
     val first = Planner.slotsFor(d, state.settings).firstOrNull()
     val type = if (first != null) Planner.sessionType(d, 0, state.settings).title else null
-    val reason = if (today.dayOfWeek == DayOfWeek.SUNDAY) "Lifts are closed on Sundays." else "No sessions today."
+    val reason = when {
+        Planner.onTrip(today, state.settings) -> "You're on the mountain. No sessions this week."
+        today.dayOfWeek == DayOfWeek.SUNDAY -> "Lifts are closed on Sundays."
+        else -> "No sessions today."
+    }
     Text(reason, style = Type.lead, color = Sb.Ink)
     if (first != null && type != null) {
         Spacer(Modifier.height(6.dp))
@@ -479,10 +484,14 @@ private fun SlotRow(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                QuietButton("60 sec", { onStart(true) }, modifier = Modifier.weight(1f))
-                QuietButton("Snooze", onSnooze, modifier = Modifier.weight(1f))
-                QuietButton("Skip", onSkip, modifier = Modifier.weight(1f), color = Sb.InkSoft)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                QuietButton("60 seconds", { onStart(true) })
+                QuietButton("Snooze 15 min", onSnooze)
+                QuietButton("Skip", onSkip, color = Sb.InkSoft)
             }
         }
     }
@@ -694,6 +703,73 @@ private fun UpdateNotice() {
                     )
                 }
             })
+        }
+    }
+}
+
+/** After the trip (or a strength block): pick what comes next. */
+@Composable
+private fun WhatsNext(state: AppState, store: Store, today: LocalDate) {
+    val s = state.settings
+    var pickingTrip by remember { mutableStateOf(false) }
+    val blockStart = Planner.start(s)
+    val past = remember(state) { dev.anderson.switchback.plan.Stats.past(state) }
+    val inBlock = past.filter { !it.date.isBefore(blockStart) && it.date.isBefore(Planner.trip(s)) }
+    val showed = inBlock.count { it.showedUp }
+    val counted = inBlock.count { !it.paused }
+    val ski = s.goal == dev.anderson.switchback.data.Goal.SKI
+
+    fun startBlock(goal: dev.anderson.switchback.data.Goal, end: LocalDate) {
+        store.update { st ->
+            st.copy(
+                settings = st.settings.copy(
+                    goal = goal,
+                    startDate = today.toString(),
+                    tripDate = end.toString(),
+                    originDate = Planner.origin(st.settings).toString(),
+                ),
+                goalHandled = st.settings.tripDate,
+            )
+        }
+    }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(Sb.Ice)
+            .padding(20.dp)
+    ) {
+        Text(if (ski) "You made it to first chair." else "Block complete.", style = Type.heading, color = Sb.Ink)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            buildString {
+                if (counted > 0) append("You showed up for $showed of $counted sessions. ")
+                append("Every exercise keeps its level. What's next?")
+            },
+            style = Type.body,
+            color = Sb.Ink,
+        )
+        Spacer(Modifier.height(16.dp))
+        BeaconButton("Start an 8-week strength block", {
+            startBlock(dev.anderson.switchback.data.Goal.STRENGTH, today.plusWeeks(8))
+        }, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(10.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            QuietButton("Plan another ski trip", { pickingTrip = true })
+            QuietButton("Keep it steady", { store.update { it.copy(goalHandled = it.settings.tripDate) } })
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Keep it steady stays on maintenance: three kinds of session in rotation, no end date.",
+            style = Type.small,
+            color = Sb.InkSoft,
+        )
+    }
+    if (pickingTrip) {
+        DateDialog(today.plusWeeks(8), onDismiss = { pickingTrip = false }) { picked ->
+            pickingTrip = false
+            if (picked.isAfter(today)) startBlock(dev.anderson.switchback.data.Goal.SKI, picked)
         }
     }
 }

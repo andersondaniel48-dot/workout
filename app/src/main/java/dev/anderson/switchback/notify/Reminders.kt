@@ -168,7 +168,7 @@ object Reminders {
                 "Last call for the ${time.format(clock)} session" to
                     "Short on time? The 60-second version still counts for the chain."
         }
-        val big = if (daysLeft > 0) "$text\n$daysLeft days until the trip." else text
+        val big = Planner.countdown(s)?.let { "$text\n$it" } ?: text
         val id = notificationId(date, slot)
         val snooze = Intent(ctx, ActionReceiver::class.java).apply {
             action = ACTION_SNOOZE

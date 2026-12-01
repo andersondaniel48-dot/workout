@@ -122,7 +122,7 @@ fun BeaconButton(
             .padding(horizontal = 28.dp, vertical = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = Type.bodyBold, color = Sb.Ink, textAlign = TextAlign.Center)
+        Text(text, style = Type.bodyBold, color = Sb.Ink, textAlign = TextAlign.Center, maxLines = 2)
     }
 }
 
@@ -143,7 +143,7 @@ fun QuietButton(
             .padding(horizontal = 20.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = Type.smallBold, color = color, textAlign = TextAlign.Center)
+        Text(text, style = Type.smallBold, color = color, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
     }
 }
 

@@ -159,6 +159,11 @@ fun PlayerScreen(
 
     val done = index >= segs.size
 
+    val cues = remember { Cues(ctx.applicationContext) }
+    DisposableEffect(cues) { onDispose { cues.release() } }
+    val soundOn by androidx.compose.runtime.rememberUpdatedState(state.settings.sound)
+    fun sound(c: Cue) { if (soundOn) cues.play(c) }
+
     fun finish() {
         if (finishedFamilies != null) return
         val before = store.state.value.families
@@ -167,31 +172,58 @@ fun PlayerScreen(
             Planner.logSession(st, session, if (mini) Status.MINI else Status.DONE, seconds = (totalMs / 1000).toInt())
         }
         buzzer.click()
+        sound(Cue.FINISH)
     }
 
     LaunchedEffect(index, paused) {
         if (paused || index >= segs.size) return@LaunchedEffect
         val seg = segs[index]
+        val v = seg.move.variant
         val limit = seg.seconds * 1000L
+        val reps = seg.kind == SegKind.WORK && v.dose == Dose.REPS
+        val tempoMs = v.tempo * 1000L
+        val art = Art.moves(ctx)[v.art]
+        val driveFirst = art?.let { Art.driveFirst(it) } ?: false
+        val driveShare = (1f / v.tempo).coerceIn(0.2f, 0.5f)
+        if (seg.kind == SegKind.WORK && elapsedMs == 0L) sound(Cue.GO)
         var last = System.nanoTime()
         var lastWhole = (elapsedMs / 1000).toInt()
+        var lastRep = (elapsedMs / tempoMs).toInt()
+        var wasDrive = true
         while (elapsedMs < limit) {
-            delay(50)
+            delay(30)
             val now = System.nanoTime()
             val step = (now - last) / 1_000_000
             last = now
             elapsedMs += step
             totalMs += step
-            val whole = (elapsedMs / 1000).toInt()
-            if (whole != lastWhole) {
-                lastWhole = whole
-                val remaining = seg.seconds - whole
-                val repBoundary = seg.kind == SegKind.WORK && seg.move.variant.dose == Dose.REPS &&
-                    whole % seg.move.variant.tempo == 0
-                if (remaining in 1..3 || repBoundary) buzzer.tick()
+            if (reps) {
+                // A tick at the start of each rep; for lower-first moves a lighter cue when it's time to drive up.
+                val rep = (elapsedMs / tempoMs).toInt()
+                if (rep != lastRep && elapsedMs < limit) {
+                    lastRep = rep
+                    buzzer.tick()
+                    sound(Cue.TICK)
+                }
+                val within = (elapsedMs % tempoMs).toFloat() / tempoMs
+                val inDrive = !driveFirst && within >= 1f - driveShare
+                if (inDrive && !wasDrive) sound(Cue.DRIVE)
+                wasDrive = inDrive
+            } else {
+                val whole = (elapsedMs / 1000).toInt()
+                if (whole != lastWhole) {
+                    lastWhole = whole
+                    if (seg.seconds - whole in 1..3) {
+                        buzzer.tick()
+                        sound(Cue.COUNT)
+                    }
+                }
             }
         }
-        if (seg.kind == SegKind.WORK) buzzer.click()
+        if (seg.kind == SegKind.WORK) {
+            buzzer.click()
+            if (index < segs.lastIndex) sound(Cue.DONE)
+        }
         elapsedMs = 0
         index += 1
     }
@@ -218,6 +250,8 @@ fun PlayerScreen(
     }
 
     PlayerBody(
+        soundOn = state.settings.sound,
+        onToggleSound = { store.update { it.copy(settings = it.settings.copy(sound = !it.settings.sound)) } },
         session = session,
         segs = segs,
         index = index,
@@ -391,7 +425,7 @@ internal fun FinishScreen(state: AppState, session: Session, onSave: (Map<String
         Text(
             buildString {
                 append(if (chain == 1) "Chain of 1." else "Chain of $chain.")
-                if (daysLeft > 0) append(" $daysLeft days to first chair.")
+                Planner.countdown(state.settings)?.let { append(" $it") }
             },
             style = Type.lead,
             color = Sb.Ink,
@@ -449,6 +483,8 @@ internal fun PlayerBody(
     onPause: () -> Unit,
     onNext: () -> Unit,
     onClose: () -> Unit,
+    soundOn: Boolean = false,
+    onToggleSound: () -> Unit = {},
 ) {
     val seg = segs[index]
     val progress = (index + elapsedMs / (seg.seconds * 1000f)) / segs.size
@@ -473,6 +509,15 @@ internal fun PlayerBody(
                     color = Sb.GlacierFaint,
                     modifier = Modifier.weight(1f),
                 )
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .border(1.dp, Sb.Glacier, RoundedCornerShape(16.dp))
+                        .clickable(role = Role.Switch, onClick = onToggleSound)
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(if (soundOn) "Sound on" else "Sound off", style = Type.smallBold, color = if (soundOn) Sb.Snow else Sb.GlacierFaint)
+                }
                 IconButton(onClick = onClose) {
                     Icon(Icons.Filled.Close, contentDescription = "End session", tint = Sb.Snow)
                 }

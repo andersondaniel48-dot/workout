@@ -105,7 +105,10 @@ fun OnboardingScreen(state: AppState, store: Store) {
                 store.update { st ->
                     var next = st.copy(
                         onboarded = true,
-                        settings = st.settings.copy(startDate = st.settings.startDate.ifBlank { today.toString() }),
+                        settings = st.settings.copy(
+                            startDate = st.settings.startDate.ifBlank { today.toString() },
+                            originDate = st.settings.originDate.ifBlank { st.settings.startDate.ifBlank { today.toString() } },
+                        ),
                     )
                     // Sessions that were already over before you started don't count against you.
                     val now = java.time.LocalTime.now()
