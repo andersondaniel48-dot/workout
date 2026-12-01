@@ -432,8 +432,11 @@ private fun TrendRow(t: Trend) {
             Text(fam.name, style = Type.bodyBold, color = Sb.Ink)
             if (from != null && to != null) {
                 Text(
-                    if (t.first.l == t.last.l && t.first.d == t.last.d) "${to.name}, ${doseText(to, t.last.d)}"
-                    else "${from.name}, ${doseText(from, t.first.d)} → ${to.name.lowercase()}, ${doseText(to, t.last.d)}",
+                    when {
+                        t.first.l == t.last.l && t.first.d == t.last.d -> "${to.name}: ${doseText(to, t.last.d)}"
+                        t.first.l == t.last.l -> "${to.name}: ${doseText(from, t.first.d)} → ${doseText(to, t.last.d)}"
+                        else -> "${from.name}, ${doseText(from, t.first.d)} → ${to.name}, ${doseText(to, t.last.d)}"
+                    },
                     style = Type.small,
                     color = Sb.InkSoft,
                 )
