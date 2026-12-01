@@ -146,7 +146,7 @@ fun TopoMap(
                 val tl = Offset(p.x - layout.size.width / 2f, p.y - layout.size.height / 2f)
                 val rect = androidx.compose.ui.geometry.Rect(tl, Size(layout.size.width.toFloat(), layout.size.height.toFloat()))
                 val clearOfSummit = (p - summitPoint).getDistance() > 60f * density
-                val fits = rect.left >= 0 && rect.right <= size.width && rect.top >= 0 && rect.bottom <= size.height
+                val fits = rect.left >= 0 && rect.right <= size.width && rect.top >= 64f * density && rect.bottom <= size.height
                 val collides = placed.any { it.inflate(gap).overlaps(rect) }
                 val nearTrail = (0..20).any { k -> (g.trailPoint(k / 20f) - p).getDistance() < 28f * density }
                 if (!fits || !clearOfSummit || collides || nearTrail) continue
