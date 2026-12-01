@@ -1,0 +1,74 @@
+package dev.anderson.switchback.data
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+@Serializable
+enum class Status { DONE, MINI, SKIPPED, FROZEN }
+
+@Serializable
+enum class Rating { EASY, SOLID, BRUTAL }
+
+@Serializable
+data class Settings(
+    /** First day on the mountain. */
+    val tripDate: String = "2027-01-25",
+    /** Day the program started (set at onboarding). */
+    val startDate: String = "",
+    /** java.time DayOfWeek values that get sessions. Sunday (7) is never scheduled. */
+    val weekdays: Set<Int> = setOf(1, 2, 3, 4, 5, 6),
+    /** Weekday session times, "HH:mm". Two or three entries. */
+    val times: List<String> = listOf("10:30", "15:00"),
+    /** Saturday gets the first N weekday times. */
+    val saturdaySnacks: Int = 1,
+    val nudges: Boolean = true,
+    val haptics: Boolean = true,
+)
+
+@Serializable
+data class FamilyProgress(
+    val level: Int = 0,
+    val step: Int = 0,
+    /** ISO date this movement was last trained. */
+    val last: String? = null,
+)
+
+@Serializable
+data class SlotRecord(
+    val date: String,
+    val slot: Int,
+    val status: Status,
+    val type: String = "",
+    val ratings: Map<String, Rating> = emptyMap(),
+    val reason: String? = null,
+    val seconds: Int = 0,
+    val at: Long = 0,
+)
+
+@Serializable
+data class AppState(
+    val onboarded: Boolean = false,
+    val settings: Settings = Settings(),
+    val families: Map<String, FamilyProgress> = emptyMap(),
+    val log: List<SlotRecord> = emptyList(),
+    /** User load dial: 0.8 ease off, 1.0 steady, 1.15 push me. */
+    val dial: Float = 1f,
+    /** Temporary ease-off end date (inclusive). */
+    val easeUntil: String? = null,
+    /** slotKey -> epoch millis the snooze ends. */
+    val snoozes: Map<String, Long> = emptyMap(),
+    /** ISO week keys where the weekly check-in was answered. */
+    val checkIns: List<String> = emptyList(),
+    val dismissedAdvice: List<String> = emptyList(),
+    val updatedAt: Long = 0,
+) {
+    fun record(date: String, slot: Int): SlotRecord? =
+        log.lastOrNull { it.date == date && it.slot == slot }
+}
+
+fun slotKey(date: String, slot: Int) = "$date#$slot"
+
+val AppJson = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+}

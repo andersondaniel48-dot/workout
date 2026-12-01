@@ -1,0 +1,453 @@
+package dev.anderson.switchback.plan
+
+import dev.anderson.switchback.data.AppState
+import dev.anderson.switchback.data.FamilyProgress
+import dev.anderson.switchback.data.Rating
+import dev.anderson.switchback.data.Settings
+import dev.anderson.switchback.data.SlotRecord
+import dev.anderson.switchback.data.Status
+import dev.anderson.switchback.data.slotKey
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.temporal.ChronoUnit
+import java.time.temporal.IsoFields
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+enum class SessionType(val title: String, val blocks: List<List<String>>) {
+    A("Push + core", listOf(listOf("push"), listOf("shoulders", "triceps"), listOf("core"))),
+    B("Pull + arms", listOf(listOf("pull"), listOf("biceps"), listOf("row", "triceps"))),
+    C("Ski legs", listOf(listOf("squat"), listOf("lateral"), listOf("side"))),
+}
+
+enum class Phase(val label: String, val blurb: String, val rotation: List<SessionType>, val doseFactor: Float) {
+    BASE("Base camp", "Building the foundation: upper body first, legs every third session.",
+        listOf(SessionType.A, SessionType.B, SessionType.C), 1f),
+    BUILD("Build", "Leg work picks up to every other session.",
+        listOf(SessionType.A, SessionType.C, SessionType.B, SessionType.C), 1f),
+    PEAK("Ski block", "Half your sessions are ski legs now. Hold the low positions longer.",
+        listOf(SessionType.C, SessionType.A, SessionType.C, SessionType.B), 1f),
+    TAPER("Taper", "Lighter doses so your legs are fresh for the first chair.",
+        listOf(SessionType.C, SessionType.A, SessionType.B), 0.8f),
+    AFTER("Maintenance", "Back from the mountain. Keep the chain going.",
+        listOf(SessionType.A, SessionType.B, SessionType.C), 1f),
+}
+
+enum class Grade { GREEN, BLUE, BLACK, DOUBLE }
+
+data class PlannedMove(
+    val familyId: String,
+    val variant: Variant,
+    val level: Int,
+    val dose: Int,
+) {
+    val sides: Int get() = if (variant.perSide) 2 else 1
+    val workSeconds: Int
+        get() = (if (variant.dose == Dose.HOLD) dose else dose * variant.tempo) * sides +
+            (sides - 1) * Planner.SWITCH_SECONDS
+    val doseLabel: String
+        get() {
+            val unit = if (variant.dose == Dose.HOLD) "s" else ""
+            val amount = if (variant.dose == Dose.HOLD) "$dose$unit" else "$dose"
+            return if (variant.perSide) "$amount each side" else if (variant.dose == Dose.HOLD) "${dose}s hold" else "$dose reps"
+        }
+    val grade: Grade get() = Planner.grade(familyId, level)
+}
+
+data class Session(
+    val date: LocalDate,
+    val slot: Int,
+    val type: SessionType,
+    val moves: List<PlannedMove>,
+    val rounds: Int,
+    val mini: Boolean = false,
+) {
+    val seconds: Int get() = rounds * moves.sumOf { it.workSeconds + Planner.READY_SECONDS }
+    val title: String get() = if (mini) "60-second version" else type.title
+    val grade: Grade get() = moves.maxOf { it.grade }
+}
+
+data class Climb(
+    val progress: Float,
+    val expected: Float,
+    val weeks: Int,
+    val daysLeft: Long,
+    val done: Int,
+    val total: Int,
+)
+
+enum class AdviceAction { EASE, PUSH }
+
+data class Advice(val id: String, val text: String, val accept: String, val action: AdviceAction)
+
+enum class SlotState { DONE, MINI, SKIPPED, FROZEN, MISSED, OPEN, UPCOMING }
+
+data class SlotView(
+    val date: LocalDate,
+    val slot: Int,
+    val time: LocalTime,
+    val state: SlotState,
+    val record: SlotRecord?,
+)
+
+object Planner {
+    const val READY_SECONDS = 10
+    const val SWITCH_SECONDS = 4
+    const val CAP_SECONDS = 285
+    const val MINI_SECONDS = 60
+
+    // ---------- Calendar ----------
+
+    fun times(s: Settings): List<LocalTime> =
+        s.times.mapNotNull { runCatching { LocalTime.parse(it) }.getOrNull() }.sorted()
+
+    fun slotsFor(date: LocalDate, s: Settings): List<LocalTime> {
+        val dow = date.dayOfWeek
+        if (dow == DayOfWeek.SUNDAY || dow.value !in s.weekdays) return emptyList()
+        val t = times(s)
+        return if (dow == DayOfWeek.SATURDAY) t.take(s.saturdaySnacks.coerceIn(0, t.size)) else t
+    }
+
+    fun start(s: Settings): LocalDate =
+        s.startDate.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            ?: LocalDate.now()
+
+    fun trip(s: Settings): LocalDate =
+        runCatching { LocalDate.parse(s.tripDate) }.getOrDefault(LocalDate.of(2027, 1, 25))
+
+    fun phase(date: LocalDate, s: Settings): Phase {
+        val d = ChronoUnit.DAYS.between(date, trip(s))
+        return when {
+            d < 0 -> Phase.AFTER
+            d <= 7 -> Phase.TAPER
+            d <= 21 -> Phase.PEAK
+            d <= 35 -> Phase.BUILD
+            else -> Phase.BASE
+        }
+    }
+
+    /** Running count of scheduled sessions since the program began; drives the rotation. */
+    fun slotIndex(date: LocalDate, slot: Int, s: Settings): Int {
+        var d = minOf(start(s), date)
+        var n = 0
+        while (d.isBefore(date)) {
+            n += slotsFor(d, s).size
+            d = d.plusDays(1)
+        }
+        return n + slot
+    }
+
+    fun sessionType(date: LocalDate, slot: Int, s: Settings): SessionType {
+        val rot = phase(date, s).rotation
+        return rot[slotIndex(date, slot, s) % rot.size]
+    }
+
+    fun weekKey(date: LocalDate): String =
+        "${date.get(IsoFields.WEEK_BASED_YEAR)}-W${date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)}"
+
+    // ---------- Sessions ----------
+
+    fun progressFor(state: AppState, familyId: String): FamilyProgress =
+        state.families[familyId] ?: FamilyProgress(level = Catalog[familyId].startLevel)
+
+    fun effectiveDial(state: AppState, date: LocalDate): Float {
+        val easing = state.easeUntil?.let { runCatching { !date.isAfter(LocalDate.parse(it)) }.getOrDefault(false) } ?: false
+        return if (easing) minOf(state.dial, 0.8f) else state.dial
+    }
+
+    fun grade(familyId: String, level: Int): Grade {
+        val size = Catalog[familyId].ladder.size
+        if (level >= size - 1) return Grade.DOUBLE
+        val f = level.toFloat() / (size - 1)
+        return when {
+            f < 0.34f -> Grade.GREEN
+            f < 0.67f -> Grade.BLUE
+            else -> Grade.BLACK
+        }
+    }
+
+    private fun dose(v: Variant, fp: FamilyProgress, scale: Float, date: LocalDate): Int {
+        var step = fp.step.coerceIn(0, v.steps)
+        fp.last?.let { last ->
+            val gap = runCatching { ChronoUnit.DAYS.between(LocalDate.parse(last), date) }.getOrDefault(0)
+            if (gap > 10) step = (step - 2).coerceAtLeast(0)
+        }
+        val raw = v.base + step * v.increment
+        val scaled = (raw * scale).roundToInt()
+        val floor = max(1, (v.base * 0.6f).roundToInt())
+        val value = scaled.coerceAtLeast(floor)
+        return if (v.dose == Dose.HOLD) max(5, ((value + 2) / 5) * 5) else value
+    }
+
+    fun buildSession(state: AppState, date: LocalDate, slot: Int): Session {
+        val s = state.settings
+        val type = sessionType(date, slot, s)
+        val n = slotIndex(date, slot, s)
+        val rotationSize = phase(date, s).rotation.size
+        val alt = (n / rotationSize) % 2
+        val familyIds = type.blocks.map { options -> options[alt % options.size] }
+
+        val baseScale = effectiveDial(state, date) * phase(date, s).doseFactor
+
+        fun planWith(scale: Float) = familyIds.map { id ->
+            val fp = progressFor(state, id)
+            val fam = Catalog[id]
+            val level = fp.level.coerceIn(0, fam.ladder.lastIndex)
+            val v = fam.ladder[level]
+            PlannedMove(id, v, level, dose(v, fp, scale, date))
+        }
+
+        var scale = baseScale
+        var moves = planWith(scale)
+        var rounds = 2
+        fun total(ms: List<PlannedMove>, r: Int) = r * ms.sumOf { it.workSeconds + READY_SECONDS }
+
+        repeat(6) {
+            if (total(moves, rounds) > CAP_SECONDS) {
+                scale *= 0.88f
+                moves = planWith(scale)
+            }
+        }
+        if (total(moves, rounds) > CAP_SECONDS) rounds = 1
+        if (baseScale >= 1.1f && total(moves, 3) <= CAP_SECONDS) rounds = 3
+
+        return Session(date, slot, type, moves, rounds)
+    }
+
+    /** The one-minute fallback that still keeps the chain. */
+    fun miniSession(state: AppState, date: LocalDate, slot: Int): Session {
+        val full = buildSession(state, date, slot)
+        val first = full.moves.first()
+        val v = first.variant
+        val dose = if (v.dose == Dose.HOLD) {
+            (((MINI_SECONDS - 8) / first.sides) / 5 * 5).coerceIn(10, 45)
+        } else {
+            ((MINI_SECONDS - 8) / (v.tempo * first.sides)).coerceIn(3, 15)
+        }
+        return full.copy(moves = listOf(first.copy(dose = dose)), rounds = 1, mini = true)
+    }
+
+    // ---------- Logging and adaptation ----------
+
+    private fun advance(fp: FamilyProgress, fam: Family, by: Int): FamilyProgress {
+        val level = fp.level.coerceIn(0, fam.ladder.lastIndex)
+        val v = fam.ladder[level]
+        val step = fp.step + by
+        return when {
+            step <= v.steps -> fp.copy(level = level, step = step)
+            level < fam.ladder.lastIndex -> fp.copy(level = level + 1, step = 0)
+            else -> fp.copy(level = level, step = v.steps)
+        }
+    }
+
+    private fun retreat(fp: FamilyProgress, fam: Family, by: Int): FamilyProgress {
+        val level = fp.level.coerceIn(0, fam.ladder.lastIndex)
+        val step = fp.step - by
+        return when {
+            step >= 0 -> fp.copy(level = level, step = step)
+            level > 0 -> fp.copy(level = level - 1, step = fam.ladder[level - 1].steps / 2)
+            else -> fp.copy(level = 0, step = 0)
+        }
+    }
+
+    fun adjust(fp: FamilyProgress, familyId: String, rating: Rating): FamilyProgress {
+        val fam = Catalog[familyId]
+        return when (rating) {
+            Rating.EASY -> advance(fp, fam, 2)
+            Rating.SOLID -> advance(fp, fam, 1)
+            Rating.BRUTAL -> retreat(fp, fam, 2)
+        }
+    }
+
+    /** Manual ladder move from settings: whole rungs. */
+    fun shiftLevel(state: AppState, familyId: String, delta: Int): AppState {
+        val fam = Catalog[familyId]
+        val fp = progressFor(state, familyId)
+        val level = (fp.level + delta).coerceIn(0, fam.ladder.lastIndex)
+        return state.copy(families = state.families + (familyId to fp.copy(level = level, step = 0)))
+    }
+
+    fun logSession(
+        state: AppState,
+        session: Session,
+        status: Status,
+        ratings: Map<String, Rating> = emptyMap(),
+        seconds: Int = 0,
+        reason: String? = null,
+    ): AppState {
+        val date = session.date.toString()
+        val rec = SlotRecord(
+            date = date,
+            slot = session.slot,
+            status = status,
+            type = session.type.name,
+            ratings = ratings,
+            reason = reason,
+            seconds = seconds,
+            at = System.currentTimeMillis(),
+        )
+        var families = state.families
+        if (status == Status.DONE) {
+            session.moves.forEach { m ->
+                val fp = progressFor(state, m.familyId)
+                val next = adjust(fp, m.familyId, ratings[m.familyId] ?: Rating.SOLID)
+                families = families + (m.familyId to next.copy(last = date))
+            }
+        } else if (status == Status.MINI) {
+            session.moves.forEach { m ->
+                families = families + (m.familyId to progressFor(state, m.familyId).copy(last = date))
+            }
+        }
+        return state.copy(
+            log = state.log.filterNot { it.date == date && it.slot == session.slot } + rec,
+            families = families,
+            snoozes = state.snoozes - slotKey(date, session.slot),
+        )
+    }
+
+    // ---------- Views ----------
+
+    fun day(state: AppState, date: LocalDate, now: LocalDateTime = LocalDateTime.now()): List<SlotView> {
+        val s = state.settings
+        val times = slotsFor(date, s)
+        val today = now.toLocalDate()
+        val openIndex = if (date == today) times.indices.firstOrNull { state.record(date.toString(), it) == null } else null
+        return times.mapIndexed { i, t ->
+            val rec = state.record(date.toString(), i)
+            val st = when {
+                rec != null -> when (rec.status) {
+                    Status.DONE -> SlotState.DONE
+                    Status.MINI -> SlotState.MINI
+                    Status.SKIPPED -> SlotState.SKIPPED
+                    Status.FROZEN -> SlotState.FROZEN
+                }
+                date.isBefore(today) -> SlotState.MISSED
+                date.isAfter(today) -> SlotState.UPCOMING
+                i == openIndex -> SlotState.OPEN
+                else -> SlotState.UPCOMING
+            }
+            SlotView(date, i, t, st, rec)
+        }
+    }
+
+    fun chain(state: AppState, today: LocalDate = LocalDate.now()): Int {
+        val s = state.settings
+        val start = start(s)
+        var count = 0
+        var d = today
+        while (!d.isBefore(start)) {
+            val slots = slotsFor(d, s)
+            for (i in slots.indices.reversed()) {
+                val r = state.record(d.toString(), i)
+                if (r == null) {
+                    if (d == today) continue
+                    return count
+                }
+                when (r.status) {
+                    Status.DONE, Status.MINI -> count++
+                    Status.FROZEN -> Unit
+                    Status.SKIPPED -> return count
+                }
+            }
+            d = d.minusDays(1)
+        }
+        return count
+    }
+
+    fun climb(state: AppState, now: LocalDateTime = LocalDateTime.now()): Climb {
+        val s = state.settings
+        val start = start(s)
+        val trip = trip(s)
+        val today = now.toLocalDate()
+        var total = 0
+        var elapsed = 0
+        var d = start
+        while (d.isBefore(trip)) {
+            val slots = slotsFor(d, s)
+            total += slots.size
+            elapsed += when {
+                d.isBefore(today) -> slots.size
+                d == today -> slots.count { !it.isAfter(now.toLocalTime()) }
+                else -> 0
+            }
+            d = d.plusDays(1)
+        }
+        var done = 0f
+        state.log.forEach { r ->
+            val rd = runCatching { LocalDate.parse(r.date) }.getOrNull() ?: return@forEach
+            if (rd.isBefore(start) || !rd.isBefore(trip)) return@forEach
+            done += when (r.status) {
+                Status.DONE -> 1f
+                Status.MINI -> 0.5f
+                Status.FROZEN -> 0.5f
+                Status.SKIPPED -> 0f
+            }
+        }
+        val days = ChronoUnit.DAYS.between(start, trip).coerceAtLeast(7)
+        val weeks = ((days + 6) / 7).toInt()
+        val safeTotal = total.coerceAtLeast(1)
+        val progress = if (today.isBefore(trip)) (done / safeTotal).coerceIn(0f, 1f) else 1f
+        return Climb(
+            progress = progress,
+            expected = (elapsed.toFloat() / safeTotal).coerceIn(0f, 1f),
+            weeks = weeks,
+            daysLeft = ChronoUnit.DAYS.between(today, trip),
+            done = done.roundToInt(),
+            total = total,
+        )
+    }
+
+    fun advice(state: AppState, today: LocalDate = LocalDate.now()): Advice? {
+        val s = state.settings
+        var missed = 0
+        var d = today.minusDays(7)
+        val start = start(s)
+        while (d.isBefore(today)) {
+            if (!d.isBefore(start)) {
+                slotsFor(d, s).indices.forEach { i ->
+                    val r = state.record(d.toString(), i)
+                    if (r == null || r.status == Status.SKIPPED) missed++
+                }
+            }
+            d = d.plusDays(1)
+        }
+        val easing = state.easeUntil?.let { !today.isAfter(LocalDate.parse(it)) } ?: false
+        val week = weekKey(today)
+        val candidates = mutableListOf<Advice>()
+        if (missed >= 3 && !easing && state.dial >= 1f) {
+            candidates += Advice(
+                "ease-$week",
+                "$missed sessions missed in the last week. Lighten every session until Monday so it's easier to show up?",
+                "Lighten until Monday",
+                AdviceAction.EASE,
+            )
+        }
+        val recentDone = state.log.filter { it.status == Status.DONE }.takeLast(6)
+        if (recentDone.size == 6 && state.dial < 1.15f &&
+            recentDone.all { r -> r.ratings.isNotEmpty() && r.ratings.values.all { it == Rating.EASY } }
+        ) {
+            candidates += Advice(
+                "push-${recentDone.last().date}",
+                "Your last six sessions were all easy. Turn the load up?",
+                "Push me",
+                AdviceAction.PUSH,
+            )
+        }
+        return candidates.firstOrNull { it.id !in state.dismissedAdvice }
+    }
+
+    fun nextMonday(today: LocalDate): LocalDate {
+        var d = today.plusDays(1)
+        while (d.dayOfWeek != DayOfWeek.MONDAY) d = d.plusDays(1)
+        return d.minusDays(1)
+    }
+
+    fun needsCheckIn(state: AppState, today: LocalDate = LocalDate.now()): Boolean {
+        val dow = today.dayOfWeek
+        if (dow != DayOfWeek.FRIDAY && dow != DayOfWeek.SATURDAY) return false
+        if (ChronoUnit.DAYS.between(start(state.settings), today) < 4) return false
+        return weekKey(today) !in state.checkIns
+    }
+}
