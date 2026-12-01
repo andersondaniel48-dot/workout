@@ -616,8 +616,8 @@ private fun HealthBlock(state: AppState, store: Store) {
                 val rec = st.recovery
                 message = when {
                     withHr > 0 -> "Found heart rate for $withHr recent ${if (withHr == 1) "session" else "sessions"}."
-                    rec != null && (rec.sleepMinutes > 0 || rec.restingHr > 0) -> "Connected. Last night's sleep came through; session heart rate appears once your watch syncs."
-                    else -> "Connected, but there's no watch data in Health Connect yet. Check that Health Sync is sending heart rate and sleep there."
+                    rec != null && (rec.sleepMinutes > 0 || rec.restingHr > 0) -> "Connected. Last night came through (see the bottom of Stats); session heart rate appears after your next session."
+                    else -> "Connected. Nothing to show yet: heart rate appears after a session done while your watch is measuring, and last night's summary once sleep reaches Health Connect."
                 }
             }
         } else {
@@ -656,7 +656,7 @@ private fun HealthBlock(state: AppState, store: Store) {
             if (state.healthRead) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "For steadier numbers, start a Strength workout on your watch when you start a session.",
+                    "For steadier numbers, start a workout on your watch (Gym or Indoor training) when you start a session.",
                     style = Type.small,
                     color = Sb.InkSoft,
                 )
