@@ -436,7 +436,8 @@ internal fun FinishScreen(state: AppState, session: Session, onSave: (Map<String
             Text("How did each one feel?", style = Type.heading, color = Sb.Ink)
             Spacer(Modifier.height(6.dp))
             Text(
-                "Easy moves you up faster, brutal steps you back. Leave it on solid if it felt about right.",
+                if (session.moves.any { it.travel }) "Easy moves you up faster, brutal steps you back. Travel versions don't move your ladders."
+                else "Easy moves you up faster, brutal steps you back. Leave it on solid if it felt about right.",
                 style = Type.small,
                 color = Sb.InkSoft,
             )

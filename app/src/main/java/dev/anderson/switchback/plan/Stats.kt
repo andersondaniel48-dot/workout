@@ -162,7 +162,7 @@ object Stats {
     fun trends(state: AppState): List<Trend> {
         val logs = state.log.filter { it.status == Status.DONE && it.moves.isNotEmpty() }.sortedBy { it.at }
         return Catalog.all.mapNotNull { fam ->
-            val moves = logs.flatMap { r -> r.moves.filter { it.f == fam.id } }
+            val moves = logs.flatMap { r -> r.moves.filter { it.f == fam.id && !it.travel } }
             if (moves.isEmpty()) return@mapNotNull null
             Trend(fam, moves.first(), moves.last(), moves.map { ladderPosition(fam, it) })
         }
@@ -171,7 +171,7 @@ object Stats {
     fun bests(state: AppState): List<Best> {
         val out = mutableMapOf<String, Best>()
         state.log.filter { it.status == Status.DONE }.forEach { r ->
-            r.moves.forEach { m ->
+            r.moves.filter { !it.travel }.forEach { m ->
                 val fam = runCatching { Catalog[m.f] }.getOrNull() ?: return@forEach
                 val v = fam.ladder.getOrNull(m.l) ?: return@forEach
                 val key = "${m.f}:${m.l}"

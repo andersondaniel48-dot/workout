@@ -33,6 +33,8 @@ object Reminders {
     const val CH_CALLS = "calls"
     const val CH_NUDGES = "nudges"
     const val CH_UPDATES = "updates"
+    const val CH_RECAP = "recap"
+    const val EXTRA_SCREEN = "screen"
 
     const val EXTRA_DATE = "date"
     const val EXTRA_SLOT = "slot"
@@ -44,7 +46,7 @@ object Reminders {
     const val LAST_CALL_AFTER_MIN = 50L
     const val SNOOZE_MIN = 15L
 
-    enum class Kind { REMIND, NUDGE, LAST, SNOOZE }
+    enum class Kind { REMIND, NUDGE, LAST, SNOOZE, RECAP }
 
     data class Event(val at: LocalDateTime, val date: LocalDate, val slot: Int, val kind: Kind)
 
@@ -66,6 +68,11 @@ object Reminders {
         nm.createNotificationChannel(
             NotificationChannel(CH_UPDATES, "App updates", NotificationManager.IMPORTANCE_DEFAULT)
         )
+        nm.createNotificationChannel(
+            NotificationChannel(CH_RECAP, "Weekly recap", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Saturday summary of your week"
+            }
+        )
     }
 
     fun events(state: AppState, from: LocalDate, days: Int): List<Event> {
@@ -75,6 +82,11 @@ object Reminders {
         val out = mutableListOf<Event>()
         for (offset in 0..days) {
             val d = from.plusDays(offset.toLong())
+            if (s.recap && d.dayOfWeek == java.time.DayOfWeek.SATURDAY && !Planner.onTrip(d, s) &&
+                !d.isBefore(Planner.origin(s))
+            ) {
+                out += Event(recapTime(d, s), d, -1, Kind.RECAP)
+            }
             val times = Planner.slotsFor(d, s)
             times.forEachIndexed { i, t ->
                 if (state.record(d.toString(), i) != null) return@forEachIndexed
@@ -97,6 +109,34 @@ object Reminders {
             }
         }
         return out.sortedBy { it.at }
+    }
+
+    /** An hour after Saturday's last session, but not before 5:30 pm or after 8 pm. */
+    fun recapTime(d: LocalDate, s: dev.anderson.switchback.data.Settings): LocalDateTime {
+        val last = Planner.slotsFor(d, s).lastOrNull()?.plusMinutes(LAST_CALL_AFTER_MIN + 10)
+        val floor = java.time.LocalTime.of(17, 30)
+        val t = if (last != null && last.isAfter(floor)) last else floor
+        return d.atTime(minOf(t, java.time.LocalTime.of(20, 0)))
+    }
+
+    fun postRecap(ctx: Context, state: AppState, saturday: LocalDate) {
+        if (!canPost(ctx)) return
+        val r = Recap.build(state, saturday)
+        val i = Intent(ctx, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(EXTRA_SCREEN, "stats")
+        }
+        val pi = PendingIntent.getActivity(ctx, 7001, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val n = NotificationCompat.Builder(ctx, CH_RECAP)
+            .setSmallIcon(R.drawable.ic_stat_switchback)
+            .setColor(ContextCompat.getColor(ctx, R.color.beacon))
+            .setContentTitle(r.title)
+            .setContentText(r.lines.firstOrNull() ?: "")
+            .setStyle(NotificationCompat.BigTextStyle().bigText(r.lines.joinToString("\n")))
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .build()
+        runCatching { NotificationManagerCompat.from(ctx).notify(7001, n) }
     }
 
     private fun alarmIntent(ctx: Context, e: Event?): PendingIntent {
@@ -167,6 +207,7 @@ object Reminders {
             Kind.LAST ->
                 "Last call for the ${time.format(clock)} session" to
                     "Short on time? The 60-second version still counts for the chain."
+            Kind.RECAP -> return
         }
         val big = Planner.countdown(s)?.let { "$text\n$it" } ?: text
         val id = notificationId(date, slot)

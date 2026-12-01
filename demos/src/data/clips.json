@@ -163,5 +163,45 @@
   "id": "sl-rdl-t4",
   "art": "sl_rdl",
   "tempo": 4
+ },
+ {
+  "id": "towel-row-t3",
+  "art": "towel_row",
+  "tempo": 3
+ },
+ {
+  "id": "towel-row-t5",
+  "art": "towel_row",
+  "tempo": 5
+ },
+ {
+  "id": "y-raise-t3",
+  "art": "y_raise",
+  "tempo": 3
+ },
+ {
+  "id": "towel-curl-hold",
+  "art": "towel_curl",
+  "tempo": null
+ },
+ {
+  "id": "incline-pike-t3",
+  "art": "incline_pike",
+  "tempo": 3
+ },
+ {
+  "id": "lying-leg-raise-t3",
+  "art": "lying_leg_raise",
+  "tempo": 3
+ },
+ {
+  "id": "air-squat-t4",
+  "art": "air_squat",
+  "tempo": 4
+ },
+ {
+  "id": "sl-rdl-bw-t4",
+  "art": "sl_rdl_bw",
+  "tempo": 4
  }
 ]

@@ -249,6 +249,28 @@ export const ExerciseClip: React.FC<{ clipId: string }> = ({ clipId }) => {
         </g>
       );
     }
+    if (p.type === "strap") {
+      const a = S({ x: p.x!, y: p.y! });
+      return (
+        <g key={"p" + i}>
+          {(p.to ?? []).map((h) => (
+            <line key={h} x1={a.x} y1={a.y} x2={j[h].x} y2={j[h].y} stroke="#E9D8B8" strokeWidth={0.016 * s} strokeLinecap="round" />
+          ))}
+          <circle cx={a.x} cy={a.y} r={0.012 * s} fill="#C8B48E" />
+        </g>
+      );
+    }
+    if (p.type === "door") {
+      const x = S({ x: p.x!, y: 0 }).x;
+      const handle = S({ x: p.x! - 0.015, y: p.y! });
+      return (
+        <g key={"p" + i}>
+          <rect x={x} y={0} width={0.07 * s} height={FLOOR_Y} fill="#16344D" />
+          <line x1={x} y1={0} x2={x} y2={FLOOR_Y} stroke={C.glacierLight} strokeWidth={3} />
+          <rect x={handle.x - 0.01 * s} y={handle.y - 0.012 * s} width={0.03 * s} height={0.024 * s} rx={4} fill="url(#steelBar)" />
+        </g>
+      );
+    }
     if (p.type === "wall") {
       const x = S({ x: p.x!, y: 0 }).x;
       return (
@@ -381,7 +403,7 @@ export const ExerciseClip: React.FC<{ clipId: string }> = ({ clipId }) => {
           filter="url(#soft)"
         />
 
-        {props.filter((_, i) => (m.props ?? [])[i].type !== "wall")}
+        {props.filter((_, i) => !["wall", "strap"].includes((m.props ?? [])[i].type))}
 
         {trace ? (
           <path d={toPath(tracePts.map((q) => q.p))} fill="none" stroke={C.glacierLight} strokeOpacity={0.22} strokeWidth={3} strokeDasharray="2 9" strokeLinecap="round" />
@@ -391,6 +413,8 @@ export const ExerciseClip: React.FC<{ clipId: string }> = ({ clipId }) => {
         {guideEls.filter((_, i) => (m.guides ?? [])[i].type === "line")}
 
         {figure(false, j)}
+
+        {props.filter((_, i) => (m.props ?? [])[i].type === "strap")}
 
         {trace && trail.length > 1 ? (
           <path

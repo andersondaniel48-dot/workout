@@ -55,7 +55,7 @@ import java.time.temporal.ChronoUnit
 private val shortDate = DateTimeFormatter.ofPattern("MMM d")
 
 /** A rung someone tapped: which exercise, and where it sits on its ladder. */
-data class RungRef(val familyId: String, val level: Int)
+data class RungRef(val familyId: String, val level: Int, val variant: dev.anderson.switchback.plan.Variant? = null)
 
 @Composable
 fun PathScreen(state: AppState, onBack: () -> Unit) {
@@ -280,7 +280,7 @@ private fun StepMeter(steps: Int, at: Int) {
 @Composable
 fun ExerciseSheet(state: AppState, ref: RungRef, onDismiss: () -> Unit) {
     val fam = Catalog[ref.familyId]
-    val v = fam.ladder[ref.level.coerceIn(0, fam.ladder.lastIndex)]
+    val v = ref.variant ?: fam.ladder[ref.level.coerceIn(0, fam.ladder.lastIndex)]
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = Sb.Snow) {
         Column(
@@ -292,14 +292,15 @@ fun ExerciseSheet(state: AppState, ref: RungRef, onDismiss: () -> Unit) {
         ) {
             DemoVideo(v, Modifier.fillMaxWidth())
             Spacer(Modifier.height(20.dp))
-            ExerciseDetails(state, fam, ref.level)
+            ExerciseDetails(state, fam, ref.level, ref.variant)
         }
     }
 }
 
 @Composable
-fun ExerciseDetails(state: AppState, fam: Family, level: Int) {
-    val v = fam.ladder[level.coerceIn(0, fam.ladder.lastIndex)]
+fun ExerciseDetails(state: AppState, fam: Family, level: Int, override: dev.anderson.switchback.plan.Variant? = null) {
+    val v = override ?: fam.ladder[level.coerceIn(0, fam.ladder.lastIndex)]
+    val travelVersion = override != null && override != fam.ladder.getOrNull(level)
     Row(verticalAlignment = Alignment.CenterVertically) {
         PisteMark(Planner.grade(fam.id, level), size = 14.dp)
         Spacer(Modifier.width(10.dp))
@@ -326,6 +327,14 @@ fun ExerciseDetails(state: AppState, fam: Family, level: Int) {
         }
     }
     Spacer(Modifier.height(18.dp))
+    if (travelVersion) {
+        Text(
+            "Travel stand-in for ${fam.ladder[level.coerceIn(0, fam.ladder.lastIndex)].name.lowercase()}. Ratings while you're away don't move your ladder.",
+            style = Type.small,
+            color = Sb.InkSoft,
+        )
+        return
+    }
     val current = Planner.progressFor(state, fam.id).level
     val next = fam.ladder.getOrNull(level + 1)
     val prev = fam.ladder.getOrNull(level - 1)

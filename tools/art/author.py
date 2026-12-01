@@ -270,6 +270,65 @@ def rdl(t, depth):
 M["sl_rdl"] = dict(order="down", turn=0.6, focus=["lN", "torso"], db=["N"],
                    frames=[rdl(0, 0), rdl(0.6, 1), rdl(1, 0)])
 
+# ---------- travel (no bar, no dumbbells) ----------
+DOOR_X = 0.34
+HANDLE = (DOOR_X - 0.02, -0.74)
+def towel_row(t, lean):
+    ankle = (0.30, -0.06)
+    th = -90 - lean
+    reach = L["sh"] + L["th"] + L["sh_at"]
+    sh = add(ankle, th, reach)
+    hip = add(ankle, th, L["sh"] + L["th"])
+    hand = (HANDLE[0] - 0.05, HANDLE[1] + 0.01)
+    arm = arm_to(hip, th, hand, 1)
+    leg = [round(th + 180, 2), round(th + 180, 2), 0]
+    return pose(t, hip, th, arm, None, leg, None, head=th + 4)
+DOOR = dict(type="door", x=DOOR_X, y=HANDLE[1])
+STRAP = dict(type="strap", x=HANDLE[0], y=HANDLE[1], to=["hN"])
+M["towel_row"] = dict(order="up", turn=0.4, focus=["aN", "aF", "chest"], props=[DOOR, STRAP],
+                      frames=[towel_row(0, 30), towel_row(0.4, 12), towel_row(1, 30)])
+
+def prone(t, lift):
+    hip = (0.0, -0.07)
+    tor = -10 * lift
+    a = -2 - 20 * lift
+    return pose(t, hip, tor, [a, a], [a, a], [180, 180, 168], None, head=tor - 6 * lift)
+M["y_raise"] = dict(order="up", turn=0.4, focus=["aN", "aF", "chest"],
+                    frames=[prone(0, 0), prone(0.4, 1), prone(1, 0)])
+
+def towel_curl(t):
+    p = standing(t, aN=[94, -2], aF=[92, 90])
+    return p
+M["towel_curl"] = dict(order="up", turn=0.5, focus=["aN"],
+                       props=[dict(type="strap", x=0.07, y=-0.005, to=["hN"])], frames=[towel_curl(0)])
+
+TCH = dict(type="chair", x=0.40, y=CH_Y, w=0.30, back=None)
+def incline_pike(t, depth, hand_x=0.56):
+    hip = (0.22, -0.52)
+    sh_y = -0.55 + 0.12 * depth
+    tor = math.degrees(math.asin(max(-1, min(1, (sh_y - hip[1]) / L["sh_at"]))))
+    arm = arm_to(hip, tor, (hand_x, CH_Y - 0.02), 1)
+    leg = leg_to(hip, (0.17, -0.06), -1, 75)
+    return pose(t, hip, tor, arm, None, leg, None, head=tor + 15)
+M["incline_pike"] = dict(order="down", turn=0.6, focus=["aN", "aF"], props=[TCH],
+                         frames=[incline_pike(0, 0), incline_pike(0.6, 1), incline_pike(1, 0)])
+
+def leg_lift(t, up):
+    th = -88 if up else 192
+    return supine(t, hipy=-0.06, tor=0, aN=[178, 178], aF=[178, 178], lN=[th, th, th + 15], head=-4)
+M["lying_leg_raise"] = dict(order="up", turn=0.4, focus=["lN", "lF", "torso"],
+                            frames=[leg_lift(0, False), leg_lift(0.4, True), leg_lift(1, False)])
+
+def air_squat(t, depth):
+    p = squat(t, depth, goblet=False)
+    p["aN"] = [round(92 - 92 * depth, 2), round(90 - 92 * depth, 2)]
+    p["aF"] = p["aN"]
+    return p
+M["air_squat"] = dict(order="down", turn=0.6, focus=["lN", "lF"],
+                      frames=[air_squat(0, 0), air_squat(0.6, 1), air_squat(1, 0)])
+
+M["sl_rdl_bw"] = dict(M["sl_rdl"], db=[])
+
 # ---------- demo clip extras: which joint to trace, alignment and angle guides ----------
 EXTRA = {
     "push": dict(trace="sh", guides=[dict(type="line", a="anN", b="neck")]),
@@ -302,6 +361,13 @@ EXTRA = {
     "lateral_lunge_db": dict(trace="hip", guides=[dict(type="angle", at="kN", a="hip", b="anN")]),
     "balance": dict(trace=None, guides=[]),
     "sl_rdl": dict(trace="hN", guides=[dict(type="line", a="anF", b="neck")]),
+    "towel_row": dict(trace="sh", guides=[dict(type="line", a="anN", b="neck")]),
+    "y_raise": dict(trace="hN", guides=[]),
+    "towel_curl": dict(trace=None, guides=[dict(type="angle", at="eN", a="sh", b="hN")]),
+    "incline_pike": dict(trace="head", guides=[]),
+    "lying_leg_raise": dict(trace="anN", guides=[dict(type="line", a="hip", b="neck")]),
+    "air_squat": dict(trace="hip", guides=[dict(type="angle", at="kN", a="hip", b="anN")]),
+    "sl_rdl_bw": dict(trace="neck", guides=[dict(type="line", a="anF", b="neck")]),
 }
 for k, v in EXTRA.items():
     M[k].update(v)
@@ -318,6 +384,9 @@ CLIPS = [
     ("bird_dog", 4), ("side_plank_knee", None), ("side_plank", None),
     ("wall_sit", None), ("goblet_squat", 4), ("split_squat", 4), ("bulgarian", 4),
     ("lateral_lunge", 3), ("balance", None), ("lateral_lunge_db", 3), ("sl_rdl", 4),
+    # travel substitutes
+    ("towel_row", 3), ("towel_row", 5), ("y_raise", 3), ("towel_curl", None), ("incline_pike", 3),
+    ("lying_leg_raise", 3), ("air_squat", 4), ("sl_rdl_bw", 4),
 ]
 def clip_id(art, tempo):
     return art.replace("_", "-") + ("-hold" if tempo is None else f"-t{tempo}")

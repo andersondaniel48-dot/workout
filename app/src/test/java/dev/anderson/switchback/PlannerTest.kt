@@ -131,6 +131,48 @@ class PlannerTest {
     }
 
     @Test
+    fun travelSwapsGearAndHoldsLadders() {
+        val d = LocalDate.of(2026, 12, 2) // a pull + arms or legs day; check every slot type below
+        val state = base.copy(travelUntil = "2026-12-31")
+        var sawSwap = false
+        for (offset in 0..6) {
+            val day = d.plusDays(offset.toLong())
+            Planner.slotsFor(day, settings).indices.forEach { i ->
+                val sess = Planner.buildSession(state, day, i)
+                sess.moves.forEach { m ->
+                    assertTrue("${m.variant.name} still needs gear", !m.variant.needsGear)
+                    if (m.travel) sawSwap = true
+                }
+                assertTrue(sess.seconds <= 300)
+                val after = Planner.logSession(state, sess, Status.DONE, sess.moves.associate { it.familyId to Rating.EASY })
+                sess.moves.filter { it.travel }.forEach { m ->
+                    assertEquals(Planner.progressFor(state, m.familyId).level, Planner.progressFor(after, m.familyId).level)
+                    assertEquals(Planner.progressFor(state, m.familyId).step, Planner.progressFor(after, m.familyId).step)
+                }
+            }
+        }
+        assertTrue(sawSwap)
+        assertTrue(!Planner.traveling(state, LocalDate.of(2027, 1, 1)))
+    }
+
+    @Test
+    fun recapSummarizesTheWeek() {
+        var state = base
+        val sat = LocalDate.of(2026, 12, 5)
+        var d = LocalDate.of(2026, 12, 1)
+        while (!d.isAfter(sat)) {
+            Planner.slotsFor(d, settings).indices.forEach { i ->
+                state = Planner.logSession(state, Planner.buildSession(state, d, i), Status.DONE, emptyMap(), seconds = 200)
+            }
+            d = d.plusDays(1)
+        }
+        val r = dev.anderson.switchback.notify.Recap.build(state, sat)
+        assertEquals(r.counted, r.showedUp)
+        assertTrue(r.title, r.title.contains("all"))
+        assertTrue(r.lines.isNotEmpty())
+    }
+
+    @Test
     fun statsAddUp() {
         var state = base
         val d = LocalDate.of(2026, 12, 1)
@@ -154,7 +196,7 @@ class PlannerTest {
 
     @Test
     fun everyExerciseHasADemoClip() {
-        val missing = Catalog.all.flatMap { it.ladder }
+        val missing = Catalog.all.flatMap { it.ladder + it.travel }
             .map { dev.anderson.switchback.ui.Demos.clipId(it) }
             .filterNot { File("src/main/assets/demos/$it.mp4").exists() }
         assertTrue("Missing demo clips: $missing", missing.isEmpty())

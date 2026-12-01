@@ -113,6 +113,8 @@ fun SettingsScreen(state: AppState, store: Store, onBack: () -> Unit) {
             Section("Goal") { TripBlock(state, store) }
             Section("Schedule") { ScheduleBlock(state, store) }
             Section("Reminders") { ReminderBlock(state, store) }
+            Section("Travel") { TravelBlock(state, store) }
+            Section("Health Connect") { HealthBlock(state, store) }
             Section("Exercise levels") { LadderBlock(state, store) }
             Section("Updates") { UpdateBlock() }
             Spacer(Modifier.height(48.dp))
@@ -240,7 +242,7 @@ fun TripBlock(state: AppState, store: Store) {
 }
 
 @Composable
-fun DateDialog(initial: LocalDate, onDismiss: () -> Unit, onPick: (LocalDate) -> Unit) {
+fun DateDialog(initial: LocalDate, onDismiss: () -> Unit, title: String? = null, onPick: (LocalDate) -> Unit) {
     val dp = rememberDatePickerState(
         initialSelectedDateMillis = initial.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
     )
@@ -255,7 +257,14 @@ fun DateDialog(initial: LocalDate, onDismiss: () -> Unit, onPick: (LocalDate) ->
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = Sb.InkSoft) } },
     ) {
-        DatePicker(state = dp)
+        DatePicker(
+            state = dp,
+            title = if (title != null) {
+                { Text(title, style = Type.bodyBold, color = Sb.Ink, modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)) }
+            } else {
+                { androidx.compose.material3.DatePickerDefaults.DatePickerTitle(displayMode = dp.displayMode, modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)) }
+            },
+        )
     }
 }
 
@@ -405,6 +414,11 @@ private fun ReminderBlock(state: AppState, store: Store) {
         state.settings.sound,
     ) { on -> store.update { it.copy(settings = it.settings.copy(sound = on)) } }
     ToggleRow(
+        "Saturday recap",
+        "A short summary of your week on Saturday evening: sessions done, what moved up, and what changes next week.",
+        state.settings.recap,
+    ) { on -> store.update { it.copy(settings = it.settings.copy(recap = on)) } }
+    ToggleRow(
         "Vibration during sessions",
         "A tick on each rep and in the last three seconds of a hold.",
         state.settings.haptics,
@@ -510,4 +524,87 @@ private fun UpdateBlock() {
     QuietButton("Check for updates", {
         scope.launch { Updater.checkAndInstall(ctx.applicationContext, fromUser = true) }
     })
+}
+
+@Composable
+private fun TravelBlock(state: AppState, store: Store) {
+    var picking by remember { mutableStateOf(false) }
+    val today = LocalDate.now()
+    if (Planner.traveling(state, today)) {
+        val until = LocalDate.parse(state.travelUntil!!)
+        Text("On through ${until.format(DateTimeFormatter.ofPattern("EEEE, MMMM d"))}.", style = Type.bodyBold, color = Sb.Ink)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Anything that needs the bar or dumbbells swaps for a towel, door or bodyweight version. Your ladders hold where they are.",
+            style = Type.small,
+            color = Sb.InkSoft,
+        )
+        Spacer(Modifier.height(12.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            QuietButton("Change dates", { picking = true })
+            QuietButton("I'm back home", { store.update { it.copy(travelUntil = null) } })
+        }
+    } else {
+        Text(
+            "Away from your pull-up bar and dumbbells? Travel mode swaps in towel, door and bodyweight versions so the chain keeps going.",
+            style = Type.body,
+            color = Sb.InkSoft,
+        )
+        Spacer(Modifier.height(12.dp))
+        QuietButton("Turn on travel mode", { picking = true })
+    }
+    if (picking) {
+        DateDialog(today.plusDays(7), onDismiss = { picking = false }, title = "When are you back with your equipment?") { picked ->
+            picking = false
+            if (!picked.isBefore(today)) store.update { it.copy(travelUntil = picked.minusDays(1).coerceAtLeast(today).toString()) }
+        }
+    }
+}
+
+@Composable
+private fun HealthBlock(state: AppState, store: Store) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val availability = remember { dev.anderson.switchback.cloud.Health.availability(ctx) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val launcher = rememberLauncherForActivityResult(
+        androidx.health.connect.client.PermissionController.createRequestPermissionResultContract()
+    ) { granted ->
+        if (granted.containsAll(dev.anderson.switchback.cloud.Health.PERMISSIONS)) {
+            store.update { it.copy(healthSync = true, healthSyncedUntil = 0) }
+            scope.launch {
+                val n = runCatching { dev.anderson.switchback.cloud.Health.sync(ctx.applicationContext, store) }.getOrDefault(0)
+                message = if (n > 0) "Sent $n ${if (n == 1) "session" else "sessions"} to Health Connect." else "Connected. New sessions will appear there."
+            }
+        } else {
+            message = "Health Connect didn't get permission. You can allow it in the Health Connect app under App permissions."
+        }
+    }
+    when (availability) {
+        dev.anderson.switchback.cloud.Health.Availability.MISSING,
+        dev.anderson.switchback.cloud.Health.Availability.NEEDS_UPDATE -> {
+            Text(
+                if (availability == dev.anderson.switchback.cloud.Health.Availability.MISSING) "Health Connect isn't installed on this phone."
+                else "Health Connect needs an update before Switchback can use it.",
+                style = Type.body,
+                color = Sb.InkSoft,
+            )
+            Spacer(Modifier.height(12.dp))
+            QuietButton("Open the Play Store", { runCatching { ctx.startActivity(dev.anderson.switchback.cloud.Health.storeIntent()) } })
+        }
+        dev.anderson.switchback.cloud.Health.Availability.READY -> {
+            ToggleRow(
+                "Send sessions to Health Connect",
+                "Each finished session is saved as a strength-training workout with its exercises in the notes, so it shows up in Fit and your watch app. Switchback only writes; it never reads your health data.",
+                state.healthSync,
+            ) { on ->
+                if (on) launcher.launch(dev.anderson.switchback.cloud.Health.PERMISSIONS)
+                else store.update { it.copy(healthSync = false) }
+            }
+        }
+    }
+    message?.let {
+        Spacer(Modifier.height(6.dp))
+        Text(it, style = Type.small, color = Sb.Ink)
+    }
 }

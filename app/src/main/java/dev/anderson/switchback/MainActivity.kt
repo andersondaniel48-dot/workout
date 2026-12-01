@@ -78,6 +78,19 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handle(intent: Intent?) {
+        when {
+            intent?.getStringExtra(Reminders.EXTRA_SCREEN) == "stats" -> {
+                intent.removeExtra(Reminders.EXTRA_SCREEN)
+                pending = Screen.Stats
+                return
+            }
+            // Health Connect opens the app to show what it does with data; that lives in Settings.
+            intent?.action == "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" ||
+                intent?.action == "android.intent.action.VIEW_PERMISSION_USAGE" -> {
+                pending = Screen.Settings
+                return
+            }
+        }
         val date = intent?.getStringExtra(Reminders.EXTRA_DATE)?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return
         val slot = intent.getIntExtra(Reminders.EXTRA_SLOT, -1)
         if (slot < 0) return

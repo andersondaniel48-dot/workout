@@ -31,6 +31,8 @@ data class Variant(
             val r = if (dose == Dose.HOLD) "$base–${top}s" else "$base–$top reps"
             return if (perSide) "$r each side" else r
         }
+    /** Needs the pull-up bar or dumbbells (a chair is assumed to be anywhere). */
+    val needsGear: Boolean get() = gear?.let { "Dumbbell" in it || "Pull-up bar" in it } ?: false
     val tempoNote: String?
         get() = when {
             dose == Dose.HOLD -> null
@@ -46,6 +48,8 @@ data class Family(
     val name: String,
     val ladder: List<Variant>,
     val startLevel: Int = 0,
+    /** No-equipment substitutes, easiest first, used in travel mode. */
+    val travel: List<Variant> = emptyList(),
 )
 
 object Catalog {
@@ -391,16 +395,98 @@ object Catalog {
         )
     )
 
-    val all: List<Family> = listOf(push, pull, row, biceps, triceps, shoulders, core, side, squat, lateral)
-    private val byId = all.associateBy { it.id }
+    private const val TOWEL = "Towel and a sturdy door"
+    private val towelRow = Variant(
+        "Towel door row", "Lean back holding the towel, then pull your chest to the door.",
+        listOf(
+            "Loop a towel around the handle of a door that's shut tight, or around both handles of an open door, and hold one end in each hand.",
+            "Feet near the door, lean back with straight arms and a straight body.",
+            "Pull your chest toward the door, squeeze your shoulder blades, lower slowly. Walk your feet closer to make it harder.",
+        ), "towel_row", Dose.REPS, 6, 12, gear = TOWEL,
+    )
+    private val towelRowSlow = towelRow.copy(
+        name = "Slow towel door row", cue = "Pull in one second, lower for four.", tempo = 5, base = 5, top = 10,
+    )
+
+    private val travelPull = pull.copy(travel = listOf(
+        Variant(
+            "Prone Y raise", "Face down, arms in a Y. Lift your chest and arms, squeeze, lower.",
+            listOf(
+                "Lie face down with your arms overhead in a Y, thumbs up.",
+                "Lift your chest and arms a few inches by squeezing your shoulder blades down and back.",
+                "Pause for a second at the top. Keep your neck long, eyes on the floor.",
+            ), "y_raise", Dose.REPS, 6, 12,
+        ),
+        towelRow,
+        towelRowSlow,
+    ))
+    private val travelRow = row.copy(travel = listOf(towelRow, towelRowSlow))
+    private val travelBiceps = biceps.copy(travel = listOf(
+        Variant(
+            "Towel curl hold", "Stand on the towel, pull up hard with your elbow at 90 degrees.",
+            listOf(
+                "Stand on the middle of a towel and hold an end in one hand, elbow at your side.",
+                "Curl up against the towel as hard as you can with your elbow at 90 degrees. Nothing moves.",
+                "Breathe through it. Switch hands for the second side.",
+            ), "towel_curl", Dose.HOLD, 15, 40, perSide = true, gear = "Towel",
+        ),
+    ))
+    private val travelTriceps = triceps.copy(travel = listOf(triceps.ladder[0], triceps.ladder[2]))
+    private val travelShoulders = shoulders.copy(travel = listOf(
+        Variant(
+            "Incline pike push-up", "Hands on a chair, hips high. Lower your head toward the seat.",
+            listOf(
+                "Hands on the front edge of a sturdy chair, walk your feet in until your hips are high.",
+                "Bend your elbows to lower the top of your head toward the seat.",
+                "Press back up, keeping your hips stacked over your shoulders.",
+            ), "incline_pike", Dose.REPS, 5, 10, gear = CHAIR,
+        ),
+        shoulders.ladder[2],
+    ))
+    private val travelCore = core.copy(travel = listOf(
+        Variant(
+            "Lying leg raise", "Low back down. Lift straight legs to vertical, lower slowly.",
+            listOf(
+                "Lie on your back, hands by your sides, legs straight.",
+                "Press your lower back into the floor and raise your legs until they point at the ceiling.",
+                "Lower for two seconds, stopping just before your heels touch.",
+            ), "lying_leg_raise", Dose.REPS, 6, 12,
+        ),
+    ))
+    private val travelSquat = squat.copy(travel = listOf(
+        Variant(
+            "Air squat", "Arms forward, sit down for three seconds, stand tall.",
+            listOf(
+                "Feet shoulder-width apart, toes slightly out.",
+                "Reach your arms forward as you sit your hips back and down to parallel.",
+                "Keep your heels down and chest up. Stand all the way tall.",
+            ), "air_squat", Dose.REPS, 8, 20, tempo = 4,
+        ),
+    ))
+    private val travelLateral = lateral.copy(travel = listOf(
+        lateral.ladder[0],
+        Variant(
+            "Single-leg Romanian deadlift", "No weight: hinge on one leg, back flat, then stand tall.",
+            listOf(
+                "Stand on one leg with a soft knee.",
+                "Hinge forward at the hip while your free leg reaches straight back.",
+                "Reach your hands toward the floor, then stand up tall by squeezing your glute.",
+            ), "sl_rdl_bw", Dose.REPS, 6, 12, perSide = true, tempo = 4,
+        ),
+    ))
+
+    val all: List<Family> = listOf(push, travelPull, travelRow, travelBiceps, travelTriceps, travelShoulders, travelCore, side, travelSquat, travelLateral)
+    private val byId by lazy { all.associateBy { it.id } }
 
     /** Grouped for the path screen. */
-    val groups: List<Pair<String, List<Family>>> = listOf(
-        "Upper body" to listOf(push, pull, row, shoulders),
-        "Arms" to listOf(biceps, triceps),
-        "Core" to listOf(core, side),
-        "Ski legs" to listOf(squat, lateral),
-    )
+    val groups: List<Pair<String, List<Family>>> by lazy {
+        listOf(
+            "Upper body" to listOf("push", "pull", "row", "shoulders"),
+            "Arms" to listOf("biceps", "triceps"),
+            "Core" to listOf("core", "side"),
+            "Ski legs" to listOf("squat", "lateral"),
+        ).map { (g, ids) -> g to ids.map { get(it) } }
+    }
 
     operator fun get(id: String): Family = byId.getValue(id)
 

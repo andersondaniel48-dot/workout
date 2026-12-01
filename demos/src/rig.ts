@@ -12,7 +12,8 @@ export type Frame = {
 };
 
 export type Prop = {
-  type: "bar" | "chair" | "wall";
+  type: "bar" | "chair" | "wall" | "door" | "strap";
+  to?: string[];
   x0?: number;
   x1?: number;
   y?: number;
@@ -151,6 +152,10 @@ export const bounds = (m: Move) => {
     }
     if (p.type === "wall") {
       take({ x: p.x!, y: -0.8 });
+    }
+    if (p.type === "door") {
+      take({ x: p.x! + 0.06, y: -0.9 });
+      take({ x: p.x!, y: 0 });
     }
   });
   const pad = LEN.head + 0.05;

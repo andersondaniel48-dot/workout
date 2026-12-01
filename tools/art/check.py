@@ -8,7 +8,7 @@ here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, here)
 from render import interp
 
-SUPINE = {"dead_bug", "hollow"}
+SUPINE = {"dead_bug", "hollow", "lying_leg_raise"}
 
 def norm(a):
     return ((a + 180) % 360) - 180

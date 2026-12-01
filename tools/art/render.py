@@ -31,6 +31,7 @@ def points_of(m):
         if pr["type"] == "bar": pts += [(pr["x0"], pr["y"]), (pr["x1"], pr["y"])]
         if pr["type"] == "chair": pts += [(pr["x"], pr["y"]), (pr["x"]+pr["w"], 0), (pr["x"], pr["y"] - (0.3 if pr.get("back") else 0))]
         if pr["type"] == "wall": pts += [(pr["x"], -0.9), (pr["x"], 0)]
+        if pr["type"] == "door": pts += [(pr["x"] + 0.05, -0.9), (pr["x"], 0)]
     pts.append((pts[0][0], 0.0))
     return pts
 
@@ -61,6 +62,12 @@ def draw(m, t, size=300):
             if pr.get("back") == "left": line((x+0.01, y), (x+0.01, y-0.28), GLACIER, 0.018)
             if pr.get("back") == "right": line((x+cw-0.01, y), (x+cw-0.01, y-0.28), GLACIER, 0.018)
     p = interp(m["frames"], t); j = fk(p)
+    for pr in m.get("props", []):
+        if pr["type"] == "door":
+            dr.rectangle([P((pr["x"], -1.0))[0], P((pr["x"], -1.0))[1], P((pr["x"] + 0.05, 0))[0], P((pr["x"], 0))[1]], outline=GLACIER, width=2)
+        if pr["type"] == "strap":
+            for h in pr.get("to", []):
+                dr.line([P((pr["x"], pr["y"])), P(j[h])], fill=(180, 150, 110), width=4)
     focus = set(m.get("focus", []))
     front = m.get("front", False)
     def limb(side, alpha_far):

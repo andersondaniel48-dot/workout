@@ -26,6 +26,7 @@ data class Settings(
     val saturdaySnacks: Int = 1,
     val nudges: Boolean = true,
     val haptics: Boolean = true,
+    val recap: Boolean = true,
     /** Soft audio cues during sessions. Off unless turned on. */
     val sound: Boolean = false,
     /** SKI counts down to a trip; STRENGTH runs a block that ends on [tripDate]. */
@@ -55,6 +56,8 @@ data class MoveLog(
     val d: Int,
     val sides: Int = 1,
     val hold: Boolean = false,
+    /** Done as the no-equipment travel version. */
+    val travel: Boolean = false,
 )
 
 @Serializable
@@ -86,6 +89,12 @@ data class AppState(
     /** ISO week keys where the weekly check-in was answered. */
     val checkIns: List<String> = emptyList(),
     val dismissedAdvice: List<String> = emptyList(),
+    /** Travel mode runs through this date (inclusive). */
+    val travelUntil: String? = null,
+    /** Write finished sessions to Health Connect. */
+    val healthSync: Boolean = false,
+    /** Sessions logged at or before this time are already in Health Connect. */
+    val healthSyncedUntil: Long = 0,
     /** Goal end date whose "what's next" card has been answered. */
     val goalHandled: String? = null,
     /** Exercise catalog version these levels were saved against. */

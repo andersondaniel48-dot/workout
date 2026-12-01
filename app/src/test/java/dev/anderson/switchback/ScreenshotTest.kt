@@ -121,6 +121,16 @@ class ScreenshotTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h2300dp-xxhdpi")
+    fun homeTraveling() {
+        rule.mainClock.autoAdvance = false
+        val state = sampleState().copy(travelUntil = LocalDate.now().plusDays(6).toString())
+        val store = store(state)
+        rule.setContent { SwitchbackTheme { HomeScreen(store.state.value, store, { _, _, _ -> }, {}) } }
+        snap("home-travel")
+    }
+
+    @Test
     fun homeFirstScreen() {
         rule.mainClock.autoAdvance = false
         val store = store(sampleState())

@@ -112,6 +112,7 @@ fun HomeScreen(
     var skipTarget by remember { mutableStateOf<SlotView?>(null) }
     var demo by remember { mutableStateOf<RungRef?>(null) }
     var expandedSlot by remember(today) { mutableStateOf<Int?>(null) }
+    var pickingTravel by remember { mutableStateOf(false) }
     val appContext = LocalContext.current.applicationContext
 
     Column(
@@ -152,9 +153,14 @@ fun HomeScreen(
                 color = Sb.InkSoft,
             )
             Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 QuietButton("Your path", onPath)
                 QuietButton("Stats", onStats)
+                if (!Planner.traveling(state, today)) QuietButton("Traveling?", { pickingTravel = true })
+            }
+            if (Planner.traveling(state, today)) {
+                Spacer(Modifier.height(24.dp))
+                TravelNotice(state, store)
             }
 
             Planner.advice(state, today)?.let { advice ->
@@ -242,6 +248,13 @@ fun HomeScreen(
     }
 
     demo?.let { ref -> ExerciseSheet(state, ref) { demo = null } }
+
+    if (pickingTravel) {
+        DateDialog(today.plusDays(7), onDismiss = { pickingTravel = false }, title = "When are you back with your equipment?") { picked ->
+            pickingTravel = false
+            if (!picked.isBefore(today)) store.update { it.copy(travelUntil = picked.minusDays(1).coerceAtLeast(today).toString()) }
+        }
+    }
 
     skipTarget?.let { target ->
         SkipSheet(
@@ -462,14 +475,14 @@ private fun SlotRow(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .clickable(role = Role.Button) { onDemo(RungRef(m.familyId, m.level)) }
+                        .clickable(role = Role.Button) { onDemo(RungRef(m.familyId, m.level, if (m.travel) m.variant else null)) }
                         .padding(vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.width(92.dp)) { PisteMark(m.grade, size = 12.dp) }
                     Column(Modifier.weight(1f)) {
                         Text(m.variant.name, style = Type.body, color = Sb.Ink)
-                        Text("See how", style = Type.smallBold, color = Sb.PisteBlue)
+                        Text(if (m.travel) "Travel version. See how" else "See how", style = Type.smallBold, color = Sb.PisteBlue)
                     }
                     Text(m.doseLabel, style = Type.small, color = Sb.InkSoft)
                 }
@@ -776,5 +789,27 @@ private fun WhatsNext(state: AppState, store: Store, today: LocalDate) {
             pickingTrip = false
             if (picked.isAfter(today)) startBlock(dev.anderson.switchback.data.Goal.SKI, picked)
         }
+    }
+}
+
+@Composable
+private fun TravelNotice(state: AppState, store: Store) {
+    val until = state.travelUntil?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(Sb.Ice)
+            .padding(20.dp)
+    ) {
+        Text("Travel mode through ${until.format(monthDay)}.", style = Type.bodyBold, color = Sb.Ink)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Anything that needs the bar or dumbbells swaps for a towel, door or bodyweight version. Your ladders hold where they are until you're back.",
+            style = Type.small,
+            color = Sb.InkSoft,
+        )
+        Spacer(Modifier.height(14.dp))
+        QuietButton("I'm back home", { store.update { it.copy(travelUntil = null) } })
     }
 }

@@ -51,6 +51,8 @@ data class PlannedMove(
     val variant: Variant,
     val level: Int,
     val dose: Int,
+    /** The no-equipment stand-in for this rung, used in travel mode. */
+    val travel: Boolean = false,
 ) {
     val sides: Int get() = if (variant.perSide) 2 else 1
     val workSeconds: Int
@@ -229,6 +231,9 @@ object Planner {
     fun progressFor(state: AppState, familyId: String): FamilyProgress =
         state.families[familyId] ?: FamilyProgress(level = Catalog[familyId].startLevel)
 
+    fun traveling(state: AppState, date: LocalDate = LocalDate.now()): Boolean =
+        state.travelUntil?.let { runCatching { !date.isAfter(LocalDate.parse(it)) }.getOrDefault(false) } ?: false
+
     fun effectiveDial(state: AppState, date: LocalDate): Float {
         val easing = state.easeUntil?.let { runCatching { !date.isAfter(LocalDate.parse(it)) }.getOrDefault(false) } ?: false
         return if (easing) minOf(state.dial, 0.8f) else state.dial
@@ -268,11 +273,20 @@ object Planner {
 
         val baseScale = effectiveDial(state, date) * phase(date, s).doseFactor
 
+        val away = traveling(state, date)
         fun plan(id: String, scale: Float): PlannedMove {
             val fp = progressFor(state, id)
             val fam = Catalog[id]
             val level = fp.level.coerceIn(0, fam.ladder.lastIndex)
             val v = fam.ladder[level]
+            if (away && v.needsGear && fam.travel.isNotEmpty()) {
+                // Same relative spot on the travel ladder, same share of the way through its range.
+                val idx = if (fam.ladder.size <= 1) 0 else ((level.toFloat() / fam.ladder.lastIndex) * fam.travel.lastIndex).roundToInt()
+                val tv = fam.travel[idx.coerceIn(0, fam.travel.lastIndex)]
+                val share = fp.step.coerceIn(0, v.steps).toFloat() / v.steps
+                val tfp = FamilyProgress(level = 0, step = (share * tv.steps).roundToInt(), last = fp.last)
+                return PlannedMove(id, tv, level, dose(tv, tfp, scale, date), travel = true)
+            }
             return PlannedMove(id, v, level, dose(v, fp, scale, date))
         }
 
@@ -375,6 +389,7 @@ object Planner {
                     d = m.dose,
                     sides = m.sides,
                     hold = m.variant.dose == Dose.HOLD,
+                    travel = m.travel,
                 )
             } else emptyList(),
             rounds = if (worked) session.rounds else 0,
@@ -383,7 +398,8 @@ object Planner {
         if (status == Status.DONE) {
             session.moves.forEach { m ->
                 val fp = progressFor(state, m.familyId)
-                val next = adjust(fp, m.familyId, ratings[m.familyId] ?: Rating.SOLID)
+                // Travel stand-ins keep the exercise fresh but don't move its ladder.
+                val next = if (m.travel) fp else adjust(fp, m.familyId, ratings[m.familyId] ?: Rating.SOLID)
                 families = families + (m.familyId to next.copy(last = date))
             }
         } else if (status == Status.MINI) {
