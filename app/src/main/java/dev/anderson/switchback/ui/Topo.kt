@@ -140,17 +140,21 @@ fun TopoMap(
         val gap = 6f * density
         for (wk in 1 until weeks) {
             val e = wk.toFloat() / weeks
-            val p = g.point(e, labelTheta)
             val layout = measurer.measure("Week $wk", labelStyle)
-            val tl = Offset(p.x - layout.size.width / 2f, p.y - layout.size.height / 2f)
-            val rect = androidx.compose.ui.geometry.Rect(tl, Size(layout.size.width.toFloat(), layout.size.height.toFloat()))
-            val clearOfSummit = (p - summitPoint).getDistance() > 60f * density
-            val fits = rect.left >= 0 && rect.right <= size.width && rect.top >= 0 && rect.bottom <= size.height
-            val collides = placed.any { it.inflate(gap).overlaps(rect) }
-            if (!fits || !clearOfSummit || collides) continue
-            drawRect(paper, topLeft = tl - Offset(4f, 1f), size = Size(layout.size.width + 8f, layout.size.height + 2f))
-            drawText(layout, topLeft = tl)
-            placed += rect
+            for (theta in floatArrayOf(labelTheta, 0.7f, -0.6f, 2.75f, 3.7f)) {
+                val p = g.point(e, theta)
+                val tl = Offset(p.x - layout.size.width / 2f, p.y - layout.size.height / 2f)
+                val rect = androidx.compose.ui.geometry.Rect(tl, Size(layout.size.width.toFloat(), layout.size.height.toFloat()))
+                val clearOfSummit = (p - summitPoint).getDistance() > 60f * density
+                val fits = rect.left >= 0 && rect.right <= size.width && rect.top >= 0 && rect.bottom <= size.height
+                val collides = placed.any { it.inflate(gap).overlaps(rect) }
+                val nearTrail = (0..20).any { k -> (g.trailPoint(k / 20f) - p).getDistance() < 28f * density }
+                if (!fits || !clearOfSummit || collides || nearTrail) continue
+                drawRect(paper, topLeft = tl - Offset(4f, 1f), size = Size(layout.size.width + 8f, layout.size.height + 2f))
+                drawText(layout, topLeft = tl)
+                placed += rect
+                break
+            }
         }
 
         // Whole route, dashed.
