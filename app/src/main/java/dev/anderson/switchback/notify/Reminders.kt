@@ -161,8 +161,8 @@ object Reminders {
                     "${first.variant.name} first. No sweat, ${session.moves.size} moves at your desk."
             Kind.NUDGE ->
                 "Still open: ${session.type.title}" to
-                    if (chain > 0) "Your chain is at $chain. Under five minutes keeps it going."
-                    else "Under five minutes. Start where you're sitting."
+                    (if (chain > 0) "Your chain is at $chain. Under five minutes keeps it going."
+                    else "Under five minutes. Start where you're sitting.")
             Kind.LAST ->
                 "Last call for the ${time.format(clock)} session" to
                     "Short on time? The 60-second version still counts for the chain."

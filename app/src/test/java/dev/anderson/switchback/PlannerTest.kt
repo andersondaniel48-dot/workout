@@ -1,0 +1,136 @@
+package dev.anderson.switchback
+
+import dev.anderson.switchback.data.AppState
+import dev.anderson.switchback.data.FamilyProgress
+import dev.anderson.switchback.data.Rating
+import dev.anderson.switchback.data.Settings
+import dev.anderson.switchback.data.Status
+import dev.anderson.switchback.plan.Catalog
+import dev.anderson.switchback.plan.Phase
+import dev.anderson.switchback.plan.Planner
+import dev.anderson.switchback.plan.SessionType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.time.DayOfWeek
+import java.time.LocalDate
+import kotlin.random.Random
+
+class PlannerTest {
+    private val start = LocalDate.of(2026, 12, 1)
+    private val settings = Settings(tripDate = "2027-01-25", startDate = start.toString())
+    private val base = AppState(onboarded = true, settings = settings)
+
+    @Test
+    fun sundaysAreAlwaysOff() {
+        var d = start
+        repeat(120) {
+            if (d.dayOfWeek == DayOfWeek.SUNDAY) assertTrue(Planner.slotsFor(d, settings).isEmpty())
+            d = d.plusDays(1)
+        }
+        val allDays = settings.copy(weekdays = (1..7).toSet())
+        assertTrue(Planner.slotsFor(LocalDate.of(2026, 12, 6), allDays).isEmpty())
+    }
+
+    @Test
+    fun everySessionFitsUnderFiveMinutes() {
+        val rnd = Random(7)
+        var worst = 0
+        repeat(400) {
+            val families = Catalog.all.associate { f ->
+                val level = rnd.nextInt(f.ladder.size)
+                f.id to FamilyProgress(level, rnd.nextInt(f.ladder[level].steps + 1))
+            }
+            val dial = listOf(0.8f, 1f, 1.15f).random(rnd)
+            val state = base.copy(families = families, dial = dial)
+            val date = start.plusDays(rnd.nextLong(0, 60))
+            val slots = Planner.slotsFor(date, settings)
+            if (slots.isEmpty()) return@repeat
+            val s = Planner.buildSession(state, date, rnd.nextInt(slots.size))
+            worst = maxOf(worst, s.seconds)
+            assertTrue("Session ran ${s.seconds}s: $s", s.seconds <= 300)
+            assertTrue(Planner.miniSession(state, date, 0).seconds <= 75)
+        }
+        println("Longest generated session: ${worst}s")
+    }
+
+    @Test
+    fun legsRampUpTowardTheTrip() {
+        fun legShare(from: LocalDate, days: Int): Float {
+            var legs = 0
+            var all = 0
+            for (i in 0 until days) {
+                val d = from.plusDays(i.toLong())
+                Planner.slotsFor(d, settings).indices.forEach { slot ->
+                    all++
+                    if (Planner.sessionType(d, slot, settings) == SessionType.C) legs++
+                }
+            }
+            return legs.toFloat() / all
+        }
+        val early = legShare(start, 14)
+        val late = legShare(LocalDate.of(2027, 1, 5), 12)
+        assertTrue("early $early late $late", late > early + 0.1f)
+        assertEquals(Phase.BASE, Planner.phase(start, settings))
+        assertEquals(Phase.TAPER, Planner.phase(LocalDate.of(2027, 1, 20), settings))
+        assertEquals(Phase.AFTER, Planner.phase(LocalDate.of(2027, 2, 1), settings))
+    }
+
+    @Test
+    fun ratingsMoveTheLadder() {
+        var fp = FamilyProgress(level = 1)
+        repeat(40) { fp = Planner.adjust(fp, "push", Rating.EASY) }
+        assertEquals(Catalog.push.ladder.lastIndex, fp.level)
+
+        var low = FamilyProgress(level = 0, step = 0)
+        low = Planner.adjust(low, "pull", Rating.BRUTAL)
+        assertEquals(FamilyProgress(0, 0), low)
+
+        val mid = Planner.adjust(FamilyProgress(level = 2, step = 0), "push", Rating.BRUTAL)
+        assertEquals(1, mid.level)
+    }
+
+    @Test
+    fun loggingAppliesRatingsOnceAndChainCounts() {
+        var state = base
+        val d = LocalDate.of(2026, 12, 1)
+        val s0 = Planner.buildSession(state, d, 0)
+        val before = s0.moves.associate { it.familyId to Planner.progressFor(state, it.familyId) }
+        state = Planner.logSession(state, s0, Status.DONE, mapOf(s0.moves[0].familyId to Rating.EASY))
+        val after = Planner.progressFor(state, s0.moves[0].familyId)
+        assertEquals(before.getValue(s0.moves[0].familyId).step + 2, after.step)
+
+        val s1 = Planner.buildSession(state, d, 1)
+        state = Planner.logSession(state, s1, Status.MINI)
+        assertEquals(2, Planner.chain(state, d))
+
+        val d2 = d.plusDays(1)
+        state = Planner.logSession(state, Planner.buildSession(state, d2, 0), Status.SKIPPED, reason = "Sore")
+        assertEquals(0, Planner.chain(state, d2))
+    }
+
+    @Test
+    fun writeSamplePlan() {
+        val out = StringBuilder()
+        var state = base
+        var d = start
+        repeat(14) {
+            val slots = Planner.slotsFor(d, settings)
+            out.appendLine("${d.dayOfWeek} $d  ${Planner.phase(d, settings).label}")
+            slots.indices.forEach { i ->
+                val s = Planner.buildSession(state, d, i)
+                out.appendLine("  ${slots[i]}  ${s.type.title}  ${s.rounds} rounds  ${s.seconds}s")
+                s.moves.forEach { m -> out.appendLine("      ${m.variant.name}: ${m.doseLabel}") }
+                state = Planner.logSession(state, s, Status.DONE, s.moves.associate { it.familyId to Rating.SOLID })
+            }
+            d = d.plusDays(1)
+        }
+        out.appendLine()
+        out.appendLine("Ski block sample (Jan 12):")
+        val peak = Planner.buildSession(state, LocalDate.of(2027, 1, 12), 0)
+        peak.moves.forEach { m -> out.appendLine("      ${peak.type.title}: ${m.variant.name}: ${m.doseLabel}") }
+        File("build/screens").mkdirs()
+        File("build/screens/sample-plan.txt").writeText(out.toString())
+    }
+}

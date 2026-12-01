@@ -67,9 +67,9 @@ import dev.anderson.switchback.plan.Session
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 
-private enum class SegKind { READY, WORK, SWITCH }
+internal enum class SegKind { READY, WORK, SWITCH }
 
-private data class Segment(
+internal data class Segment(
     val kind: SegKind,
     val move: PlannedMove,
     val moveIndex: Int,
@@ -78,7 +78,7 @@ private data class Segment(
     val seconds: Int,
 )
 
-private fun segments(session: Session): List<Segment> {
+internal fun segments(session: Session): List<Segment> {
     val out = mutableListOf<Segment>()
     for (round in 1..session.rounds) {
         session.moves.forEachIndexed { mi, m ->
@@ -207,72 +207,19 @@ fun PlayerScreen(
         return
     }
 
-    val seg = segs[index]
-    val progress = (index + elapsedMs / (seg.seconds * 1000f)) / segs.size
-
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Sb.Night)
-    ) {
-        ClimbRings(progress, Modifier.fillMaxSize())
-        Column(
-            Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp)
-        ) {
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (session.mini) "60-second version" else "Round ${seg.round} of ${session.rounds}, move ${seg.moveIndex + 1} of ${session.moves.size}",
-                    style = Type.small,
-                    color = Sb.GlacierFaint,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = { confirmExit = true }) {
-                    Icon(Icons.Filled.Close, contentDescription = "End session", tint = Sb.Snow)
-                }
-            }
-
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                AnimatedContent(
-                    targetState = index,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
-                    label = "segment",
-                ) { i ->
-                    val sg = segs.getOrNull(i) ?: return@AnimatedContent
-                    SegmentView(sg, if (i == index) elapsedMs else 0L, segs.getOrNull(i + 1))
-                }
-            }
-
-            Row(
-                Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                QuietButton(
-                    if (paused) "Resume" else "Pause",
-                    { paused = !paused },
-                    modifier = Modifier.weight(1f),
-                    color = Sb.Snow,
-                    outline = Sb.Glacier,
-                )
-                BeaconButton(
-                    text = when (seg.kind) {
-                        SegKind.READY -> "Go"
-                        SegKind.SWITCH -> "Go"
-                        SegKind.WORK -> if (index == segs.lastIndex) "Finish" else "Done"
-                    },
-                    onClick = {
-                        elapsedMs = 0
-                        index += 1
-                    },
-                    modifier = Modifier.weight(1.4f),
-                )
-            }
-        }
-    }
+    PlayerBody(
+        session = session,
+        segs = segs,
+        index = index,
+        elapsedMs = elapsedMs,
+        paused = paused,
+        onPause = { paused = !paused },
+        onNext = {
+            elapsedMs = 0
+            index += 1
+        },
+        onClose = { confirmExit = true },
+    )
 
     if (confirmExit) {
         val enough = totalMs >= 45_000
@@ -395,7 +342,7 @@ private fun TempoBar(fraction: Float) {
 }
 
 @Composable
-private fun FinishScreen(state: AppState, session: Session, onSave: (Map<String, Rating>) -> Unit) {
+internal fun FinishScreen(state: AppState, session: Session, onSave: (Map<String, Rating>) -> Unit) {
     val ratings = remember { mutableStateMapOf<String, Rating>() }
     val chain = Planner.chain(state, session.date)
     val daysLeft = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), Planner.trip(state.settings))
@@ -461,4 +408,81 @@ private fun FinishScreen(state: AppState, session: Session, onSave: (Map<String,
         Spacer(Modifier.height(20.dp))
         BeaconButton("Save", { onSave(ratings.toMap()) }, Modifier.fillMaxWidth())
     }
+}
+
+@Composable
+internal fun PlayerBody(
+    session: Session,
+    segs: List<Segment>,
+    index: Int,
+    elapsedMs: Long,
+    paused: Boolean,
+    onPause: () -> Unit,
+    onNext: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val seg = segs[index]
+    val progress = (index + elapsedMs / (seg.seconds * 1000f)) / segs.size
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Sb.Night)
+    ) {
+        ClimbRings(progress, Modifier.fillMaxSize())
+        Column(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp)
+        ) {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (session.mini) "60-second version" else "Round ${seg.round} of ${session.rounds}, move ${seg.moveIndex + 1} of ${session.moves.size}",
+                    style = Type.small,
+                    color = Sb.GlacierFaint,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Filled.Close, contentDescription = "End session", tint = Sb.Snow)
+                }
+            }
+
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                AnimatedContent(
+                    targetState = index,
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    label = "segment",
+                ) { i ->
+                    val sg = segs.getOrNull(i) ?: return@AnimatedContent
+                    SegmentView(sg, if (i == index) elapsedMs else 0L, segs.getOrNull(i + 1))
+                }
+            }
+
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                QuietButton(
+                    if (paused) "Resume" else "Pause",
+                    onPause,
+                    modifier = Modifier.weight(1f),
+                    color = Sb.Snow,
+                    outline = Sb.Glacier,
+                )
+                BeaconButton(
+                    text = when (seg.kind) {
+                        SegKind.READY -> "Go"
+                        SegKind.SWITCH -> "Go"
+                        SegKind.WORK -> if (index == segs.lastIndex) "Finish" else "Done"
+                    },
+                    onClick = onNext,
+                    modifier = Modifier.weight(1.4f),
+                )
+            }
+        }
+    }
+
 }

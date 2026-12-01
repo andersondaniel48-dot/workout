@@ -1,0 +1,53 @@
+name: Tests and previews
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Unit tests and screen renders
+        run: |
+          chmod +x gradlew
+          set -o pipefail
+          ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee test.log
+
+      - name: Report failures
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import re
+          lines = open("test.log", encoding="utf-8", errors="replace").read().splitlines()
+          out = []
+          for i, l in enumerate(lines):
+              if l.startswith("e: ") or "What went wrong" in l or " FAILED" in l:
+                  out.extend(lines[i:i + 4])
+          if not out:
+              out = lines[-40:]
+          for c in [out[i:i + 8] for i in range(0, min(len(out), 80), 8)]:
+              print("::error::" + "%0A".join(x.replace("%", "%25") for x in c))
+          PY
+
+      - name: Publish previews to the screenshots branch
+        if: always()
+        run: |
+          [ -d app/build/screens ] || exit 0
+          cd app/build/screens
+          git init -q
+          git checkout -q -b screenshots
+          git add .
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Previews for ${GITHUB_SHA}"
+          git push -f -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" screenshots
