@@ -35,10 +35,9 @@ import dev.anderson.switchback.ui.FinishScreen
 import dev.anderson.switchback.ui.HomeScreen
 import dev.anderson.switchback.ui.OnboardingScreen
 import dev.anderson.switchback.ui.PlayerBody
-import dev.anderson.switchback.ui.SegKind
+import dev.anderson.switchback.plan.SegKind
 import dev.anderson.switchback.ui.SettingsScreen
 import dev.anderson.switchback.ui.SwitchbackTheme
-import dev.anderson.switchback.ui.segments
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -143,7 +142,7 @@ class ScreenshotTest {
         rule.mainClock.autoAdvance = false
         val state = sampleState()
         val session = Planner.buildSession(state, LocalDate.now().plusDays(1), 0)
-        val segs = segments(session)
+        val segs = dev.anderson.switchback.plan.Timing.segments(session.moves, session.rounds)
         rule.setContent { SwitchbackTheme { PlayerBody(session, segs, 0, 2_000, false, {}, {}, {}) } }
         snap("player-ready")
     }
@@ -153,7 +152,7 @@ class ScreenshotTest {
         rule.mainClock.autoAdvance = false
         val state = sampleState()
         val session = Planner.buildSession(state, LocalDate.now().plusDays(1), 0)
-        val segs = segments(session)
+        val segs = dev.anderson.switchback.plan.Timing.segments(session.moves, session.rounds)
         val i = segs.indexOfFirst { it.kind == SegKind.WORK }
         rule.setContent { SwitchbackTheme { PlayerBody(session, segs, i, 7_400, false, {}, {}, {}) } }
         snap("player-work")
@@ -170,7 +169,7 @@ class ScreenshotTest {
             d = d.plusDays(1)
             if (Planner.slotsFor(d, state.settings).isNotEmpty()) session = Planner.buildSession(state, d, 0)
         }
-        val segs = segments(session)
+        val segs = dev.anderson.switchback.plan.Timing.segments(session.moves, session.rounds)
         val i = segs.indexOfFirst { it.kind == SegKind.WORK && it.move.variant.dose == dev.anderson.switchback.plan.Dose.HOLD }
             .takeIf { it >= 0 } ?: 1
         rule.setContent { SwitchbackTheme { PlayerBody(session, segs, i, 6_000, false, {}, {}, {}) } }
@@ -228,7 +227,7 @@ class ScreenshotTest {
     fun exerciseDetail() {
         rule.mainClock.autoAdvance = false
         val state = sampleState()
-        val fam = Catalog.pull
+        val fam = Catalog["pull"]
         rule.setContent {
             SwitchbackTheme {
                 Column(Modifier.fillMaxSize().background(Sb.Snow).padding(24.dp)) {

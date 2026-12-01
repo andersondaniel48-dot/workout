@@ -66,6 +66,8 @@ fun DemoVideo(
     modifier: Modifier = Modifier,
     repKey: Any? = null,
     paused: Boolean = false,
+    /** Playback speed, so a clip rendered at one tempo matches the real pace of the set. */
+    speed: Float = 1f,
 ) {
     val ctx = LocalContext.current
     if (!Demos.has(ctx, variant)) {
@@ -100,6 +102,7 @@ fun DemoVideo(
         onDispose { lifecycle.removeObserver(observer) }
     }
     LaunchedEffect(player, paused, resumed) { player.playWhenReady = !paused && resumed }
+    LaunchedEffect(player, speed) { player.setPlaybackSpeed(speed.coerceIn(0.25f, 4f)) }
 
     AndroidView(
         // Attach the surface once. Re-attaching on every recomposition (the player

@@ -50,7 +50,11 @@ class PlannerTest {
             val s = Planner.buildSession(state, date, rnd.nextInt(slots.size))
             worst = maxOf(worst, s.seconds)
             assertTrue("Session ran ${s.seconds}s: $s", s.seconds <= 300)
-            assertTrue(Planner.miniSession(state, date, 0).seconds <= 75)
+            assertTrue("Mini ran ${Planner.miniSession(state, date, 0).seconds}s", Planner.miniSession(state, date, 0).seconds <= 75)
+            // No single set of work runs past the per-set cap.
+            dev.anderson.switchback.plan.Timing.segments(s.moves, s.rounds)
+                .filter { it.kind == dev.anderson.switchback.plan.SegKind.WORK }
+                .forEach { seg -> assertTrue("${seg.move.variant.name} set ran ${seg.seconds}s", seg.seconds <= 60) }
         }
         println("Longest generated session: ${worst}s")
     }
@@ -213,7 +217,10 @@ class PlannerTest {
             slots.indices.forEach { i ->
                 val s = Planner.buildSession(state, d, i)
                 out.appendLine("  ${slots[i]}  ${s.type.title}  ${s.rounds} rounds  ${s.seconds}s")
-                s.moves.forEach { m -> out.appendLine("      ${m.variant.name}: ${m.doseLabel}") }
+                s.moves.forEach { m -> out.appendLine("      ${m.variant.name}: ${m.doseLabel} @ ${m.variant.pace}s/rep") }
+                out.appendLine("      timeline: " + dev.anderson.switchback.plan.Timing.segments(s.moves, s.rounds).joinToString(" | ") {
+                    "${it.kind.name.lowercase()} ${it.seconds}s" + if (it.reps > 0) " (${it.reps})" else ""
+                })
                 state = Planner.logSession(state, s, Status.DONE, s.moves.associate { it.familyId to Rating.SOLID })
             }
             d = d.plusDays(1)

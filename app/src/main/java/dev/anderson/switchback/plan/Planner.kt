@@ -55,9 +55,7 @@ data class PlannedMove(
     val travel: Boolean = false,
 ) {
     val sides: Int get() = if (variant.perSide) 2 else 1
-    val workSeconds: Int
-        get() = (if (variant.dose == Dose.HOLD) dose else dose * variant.tempo) * sides +
-            (sides - 1) * Planner.SWITCH_SECONDS
+    val workSeconds: Int get() = Timing.moveWorkSeconds(this)
     val doseLabel: String
         get() {
             val unit = if (variant.dose == Dose.HOLD) "s" else ""
@@ -75,7 +73,7 @@ data class Session(
     val rounds: Int,
     val mini: Boolean = false,
 ) {
-    val seconds: Int get() = rounds * moves.sumOf { it.workSeconds + Planner.READY_SECONDS }
+    val seconds: Int get() = Timing.totalSeconds(moves, rounds)
     val title: String get() = if (mini) "60-second version" else type.title
     val grade: Grade get() = moves.maxOf { it.grade }
 }
@@ -104,9 +102,7 @@ data class SlotView(
 )
 
 object Planner {
-    const val READY_SECONDS = 10
-    const val SWITCH_SECONDS = 4
-    const val CAP_SECONDS = 285
+    const val CAP_SECONDS = Timing.CAP_SECONDS
     const val MINI_SECONDS = 60
 
     // ---------- Calendar ----------
@@ -259,7 +255,13 @@ object Planner {
         val raw = v.base + step * v.increment
         val scaled = (raw * scale).roundToInt()
         val floor = max(1, (v.base * 0.6f).roundToInt())
-        val value = scaled.coerceAtLeast(floor)
+        // Even with the load dial turned up, a single set stays under the per-set cap.
+        val cap = if (v.dose == Dose.HOLD) {
+            if (v.perSide) Catalog.SET_CAP_SECONDS else 60
+        } else {
+            (Catalog.SET_CAP_SECONDS / (v.pace * if (v.alternating) 2 else 1)).toInt().coerceAtLeast(v.base)
+        }
+        val value = scaled.coerceAtLeast(floor).coerceAtMost(cap)
         return if (v.dose == Dose.HOLD) max(5, ((value + 2) / 5) * 5) else value
     }
 
@@ -290,7 +292,7 @@ object Planner {
             return PlannedMove(id, v, level, dose(v, fp, scale, date))
         }
 
-        fun total(ms: List<PlannedMove>, r: Int) = r * ms.sumOf { it.workSeconds + READY_SECONDS }
+        fun total(ms: List<PlannedMove>, r: Int) = Timing.totalSeconds(ms, r)
 
         // Over the five-minute cap? Trim the longest move first so the short ones keep progressing.
         val scales = MutableList(familyIds.size) { baseScale }
@@ -314,10 +316,11 @@ object Planner {
         val full = buildSession(state, date, slot)
         val first = full.moves.first()
         val v = first.variant
+        val work = MINI_SECONDS - v.setup - 3 - (Timing.sides(first) - 1) * v.switchSecs
         val dose = if (v.dose == Dose.HOLD) {
-            (((MINI_SECONDS - 8) / first.sides) / 5 * 5).coerceIn(10, 45)
+            ((work / Timing.sides(first)) / 5 * 5).coerceIn(10, 45)
         } else {
-            ((MINI_SECONDS - 8) / (v.tempo * first.sides)).coerceIn(3, 15)
+            (work / (v.pace * Timing.sides(first) * (if (v.alternating) 2 else 1))).toInt().coerceIn(3, 15)
         }
         return full.copy(moves = listOf(first.copy(dose = dose)), rounds = 1, mini = true)
     }

@@ -19,9 +19,17 @@ data class Variant(
     val base: Int,
     val top: Int,
     val perSide: Boolean = false,
-    /** Seconds per rep. */
+    /** Tempo the demo clip is rendered at (whole seconds per rep). */
     val tempo: Int = 3,
     val gear: String? = null,
+    /** Real seconds per rep during a set (the clip is sped up or slowed to match). */
+    val pace: Float = tempo.toFloat(),
+    /** Seconds to get into position before the set. */
+    val setup: Int = 6,
+    /** Seconds to change sides on one-side-at-a-time moves. */
+    val switchSecs: Int = 5,
+    /** Sides alternate rep by rep (dead bug, lateral lunge): no pause to switch. */
+    val alternating: Boolean = false,
 ) {
     val increment: Int get() = if (dose == Dose.HOLD) 5 else 1
     val steps: Int get() = ((top - base) / increment).coerceAtLeast(1)
@@ -36,10 +44,11 @@ data class Variant(
     val tempoNote: String?
         get() = when {
             dose == Dose.HOLD -> null
-            tempo >= 7 -> "Lower for 5 seconds"
-            tempo >= 5 -> "Lower for 4 seconds"
-            tempo == 4 -> "Lower for 3 seconds"
-            else -> "Lower for 2 seconds"
+            alternating -> "Alternate sides each rep"
+            pace >= 6.5f -> "Lower for 5 seconds"
+            pace >= 4.5f -> "Lower for 3 to 4 seconds"
+            pace >= 3.5f -> "Lower for 2 to 3 seconds"
+            else -> "Lower for about 2 seconds"
         }
 }
 
@@ -475,7 +484,51 @@ object Catalog {
         ),
     ))
 
+    /** Real-world timing for each exercise: seconds per rep, setup time, side switch, alternating. */
+    private class T(val pace: Float, val setup: Int, val switchSecs: Int = 5, val alternating: Boolean = false)
+
+    private val timing = mapOf(
+        "Knee push-up" to T(2.5f, 7), "Push-up" to T(3f, 7), "Slow push-up" to T(5f, 7),
+        "Decline push-up" to T(3f, 9), "Diamond push-up" to T(3f, 7),
+        "Dead hang" to T(0f, 6), "Scapular pull-up" to T(2.5f, 6), "Negative pull-up" to T(7f, 7),
+        "Chin-up" to T(3.5f, 6), "Pull-up" to T(3.5f, 6),
+        "Dumbbell row" to T(2.5f, 7, switchSecs = 6), "Slow dumbbell row" to T(5f, 7, switchSecs = 6),
+        "Hammer curl" to T(2.5f, 5), "Dumbbell curl" to T(2.5f, 5), "Slow dumbbell curl" to T(4.5f, 5),
+        "Chair dip" to T(2.5f, 7), "Overhead triceps extension" to T(3f, 5),
+        "Seated dumbbell press" to T(2.5f, 6, switchSecs = 4), "Standing dumbbell press" to T(2.5f, 5, switchSecs = 4),
+        "Pike push-up" to T(3f, 7),
+        "Dead bug" to T(3f, 8, alternating = true), "Plank" to T(0f, 7), "Hollow hold" to T(0f, 7),
+        "Hanging knee raise" to T(3f, 6), "Hanging leg raise" to T(3.5f, 6),
+        "Bird dog" to T(4f, 7, alternating = true), "Side plank on knees" to T(0f, 7, switchSecs = 8),
+        "Side plank" to T(0f, 7, switchSecs = 8),
+        "Wall sit" to T(0f, 6), "Goblet squat" to T(3.5f, 6), "Split squat" to T(3.5f, 5, switchSecs = 7),
+        "Bulgarian split squat" to T(3.5f, 8, switchSecs = 9),
+        "Lateral lunge" to T(3f, 5, alternating = true), "Single-leg balance" to T(0f, 5, switchSecs = 4),
+        "Goblet lateral lunge" to T(3.5f, 6, alternating = true), "Single-leg Romanian deadlift" to T(3.5f, 6),
+        "Towel door row" to T(3f, 9), "Slow towel door row" to T(5f, 9), "Prone Y raise" to T(3f, 7),
+        "Towel curl hold" to T(0f, 7), "Incline pike push-up" to T(3f, 8), "Lying leg raise" to T(3f, 7),
+        "Air squat" to T(3f, 5),
+    )
+
+    /** No set runs longer than this many seconds of work (per side). */
+    const val SET_CAP_SECONDS = 45
+
+    private fun tune(v: Variant): Variant {
+        val t = timing[v.name] ?: return v
+        val tuned = v.copy(pace = if (t.pace > 0f) t.pace else v.pace, setup = t.setup, switchSecs = t.switchSecs, alternating = t.alternating)
+        val top = if (tuned.dose == Dose.HOLD) {
+            minOf(tuned.top, if (tuned.perSide) SET_CAP_SECONDS else 60)
+        } else {
+            val cap = (SET_CAP_SECONDS / (tuned.pace * if (tuned.alternating) 2 else 1)).toInt()
+            minOf(tuned.top, maxOf(tuned.base + 2, cap))
+        }
+        return tuned.copy(top = top)
+    }
+
+    private fun Family.tuned() = copy(ladder = ladder.map(::tune), travel = travel.map(::tune))
+
     val all: List<Family> = listOf(push, travelPull, travelRow, travelBiceps, travelTriceps, travelShoulders, travelCore, side, travelSquat, travelLateral)
+        .map { it.tuned() }
     private val byId by lazy { all.associateBy { it.id } }
 
     /** Grouped for the path screen. */

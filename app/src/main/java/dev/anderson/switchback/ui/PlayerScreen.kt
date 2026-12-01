@@ -64,35 +64,13 @@ import dev.anderson.switchback.plan.Dose
 import dev.anderson.switchback.plan.Planner
 import dev.anderson.switchback.plan.PlannedMove
 import dev.anderson.switchback.plan.Session
+import dev.anderson.switchback.plan.SegKind
+import dev.anderson.switchback.plan.Segment
+import dev.anderson.switchback.plan.Timing
+import dev.anderson.switchback.voice.Coach
+import dev.anderson.switchback.voice.VoiceLines
 import kotlinx.coroutines.delay
 import java.time.LocalDate
-
-internal enum class SegKind { READY, WORK, SWITCH }
-
-internal data class Segment(
-    val kind: SegKind,
-    val move: PlannedMove,
-    val moveIndex: Int,
-    val round: Int,
-    val side: Int,
-    val seconds: Int,
-)
-
-internal fun segments(session: Session): List<Segment> {
-    val out = mutableListOf<Segment>()
-    for (round in 1..session.rounds) {
-        session.moves.forEachIndexed { mi, m ->
-            val ready = if (out.isEmpty()) 6 else Planner.READY_SECONDS
-            out += Segment(SegKind.READY, m, mi, round, 1, ready)
-            for (side in 1..m.sides) {
-                if (side > 1) out += Segment(SegKind.SWITCH, m, mi, round, side, Planner.SWITCH_SECONDS)
-                val work = if (m.variant.dose == Dose.HOLD) m.dose else m.dose * m.variant.tempo
-                out += Segment(SegKind.WORK, m, mi, round, side, work)
-            }
-        }
-    }
-    return out
-}
 
 private class Buzzer(ctx: Context, private val enabled: Boolean) {
     private val vibrator: Vibrator? = ctx.getSystemService(Vibrator::class.java)
@@ -127,7 +105,7 @@ fun PlayerScreen(
     val session = remember(date, slot, mini) {
         if (mini) Planner.miniSession(state, date, slot) else Planner.buildSession(state, date, slot)
     }
-    val segs = remember(session) { segments(session) }
+    val segs = remember(session) { Timing.segments(session.moves, session.rounds) }
     val buzzer = remember { Buzzer(ctx, state.settings.haptics) }
 
     var index by remember { mutableIntStateOf(0) }
@@ -161,8 +139,44 @@ fun PlayerScreen(
 
     val cues = remember { Cues(ctx.applicationContext) }
     DisposableEffect(cues) { onDispose { cues.release() } }
+    val coach = remember { Coach(ctx.applicationContext) }
+    DisposableEffect(coach) { onDispose { coach.release() } }
     val soundOn by androidx.compose.runtime.rememberUpdatedState(state.settings.sound)
-    fun sound(c: Cue) { if (soundOn) cues.play(c) }
+    val voiceOn by androidx.compose.runtime.rememberUpdatedState(state.settings.voice)
+    val tipsOn by androidx.compose.runtime.rememberUpdatedState(state.settings.voiceTips)
+    LaunchedEffect(voiceOn) { if (voiceOn) coach.prepare() else coach.stop() }
+    // When the coach is talking, it covers the count and the go; only the drive cue and finish chime stay.
+    fun sound(c: Cue) {
+        if (!soundOn) return
+        if (voiceOn && c != Cue.DRIVE && c != Cue.FINISH) return
+        cues.play(c)
+    }
+    fun speak(vararg lines: String, interrupt: Boolean = true) { if (voiceOn) coach.say(*lines, interrupt = interrupt) }
+
+    /** What the coach says as a stretch of the session begins. */
+    fun announce(i: Int) {
+        val seg = segs[i]
+        val v = seg.move.variant
+        when (seg.kind) {
+            SegKind.READY -> {
+                val lines = mutableListOf<String>()
+                if (session.mini && i == 0) lines += VoiceLines.MINI_START
+                if (seg.moveIndex == 0) VoiceLines.ROUNDS[seg.round]?.let { lines += it }
+                lines += if (i == 0) VoiceLines.FIRST else VoiceLines.NEXT
+                lines += VoiceLines.name(v)
+                lines += VoiceLines.dose(seg.move)
+                if (v.alternating) lines += VoiceLines.ALTERNATE
+                // Only read the tip when there's time for it before the countdown.
+                val spokenSoFar = lines.sumOf { it.length }
+                if (tipsOn && seg.round == 1 && (spokenSoFar + v.cue.length) / 14f + 1.5f < seg.ms / 1000f - 3.5f) {
+                    lines += VoiceLines.cue(v)
+                }
+                speak(*lines.toTypedArray())
+            }
+            SegKind.WORK -> speak(VoiceLines.GO)
+            SegKind.SWITCH -> speak(VoiceLines.SWITCH)
+        }
+    }
 
     fun finish() {
         if (finishedFamilies != null) return
@@ -173,19 +187,25 @@ fun PlayerScreen(
         }
         buzzer.click()
         sound(Cue.FINISH)
+        speak(if (mini) VoiceLines.FINISH_MINI else VoiceLines.FINISH)
     }
 
     LaunchedEffect(index, paused) {
         if (paused || index >= segs.size) return@LaunchedEffect
         val seg = segs[index]
         val v = seg.move.variant
-        val limit = seg.seconds * 1000L
+        val limit = seg.ms
         val reps = seg.kind == SegKind.WORK && v.dose == Dose.REPS
-        val tempoMs = v.tempo * 1000L
+        val tempoMs = seg.repMs
         val art = Art.moves(ctx)[v.art]
         val driveFirst = art?.let { Art.driveFirst(it) } ?: false
         val driveShare = (1f / v.tempo).coerceIn(0.2f, 0.5f)
-        if (seg.kind == SegKind.WORK && elapsedMs == 0L) sound(Cue.GO)
+        if (elapsedMs == 0L) {
+            if (seg.kind == SegKind.WORK) sound(Cue.GO)
+            announce(index)
+        }
+        val hold = seg.kind == SegKind.WORK && v.dose == Dose.HOLD
+        val holdSecs = seg.seconds
         var last = System.nanoTime()
         var lastWhole = (elapsedMs / 1000).toInt()
         var lastRep = (elapsedMs / tempoMs).toInt()
@@ -204,6 +224,11 @@ fun PlayerScreen(
                     lastRep = rep
                     buzzer.tick()
                     sound(Cue.TICK)
+                    // Count each finished rep out loud; flag the final one as it starts.
+                    when {
+                        rep == seg.reps - 1 -> speak(VoiceLines.LAST)
+                        rep in 1 until seg.reps && rep <= VoiceLines.MAX_COUNT -> speak(VoiceLines.count(rep))
+                    }
                 }
                 val within = (elapsedMs % tempoMs).toFloat() / tempoMs
                 val inDrive = !driveFirst && within >= 1f - driveShare
@@ -213,9 +238,15 @@ fun PlayerScreen(
                 val whole = (elapsedMs / 1000).toInt()
                 if (whole != lastWhole) {
                     lastWhole = whole
-                    if (seg.seconds - whole in 1..3) {
+                    val left = seg.seconds - whole
+                    if (left in 1..3) {
                         buzzer.tick()
                         sound(Cue.COUNT)
+                        speak(VoiceLines.COUNTDOWN[3 - left])
+                    } else if (hold && holdSecs >= 20 && whole == holdSecs / 2 && left > 10) {
+                        speak(VoiceLines.HALF)
+                    } else if (hold && holdSecs >= 25 && left == 10) {
+                        speak(VoiceLines.TEN)
                     }
                 }
             }
@@ -227,6 +258,8 @@ fun PlayerScreen(
         elapsedMs = 0
         index += 1
     }
+
+    LaunchedEffect(paused) { if (paused) coach.stop() }
 
     LaunchedEffect(done) { if (done) finish() }
 
@@ -250,6 +283,8 @@ fun PlayerScreen(
     }
 
     PlayerBody(
+        voiceOn = state.settings.voice,
+        onToggleVoice = { store.update { it.copy(settings = it.settings.copy(voice = !it.settings.voice)) } },
         soundOn = state.settings.sound,
         onToggleSound = { store.update { it.copy(settings = it.settings.copy(sound = !it.settings.sound)) } },
         session = session,
@@ -311,7 +346,7 @@ private fun SegmentView(seg: Segment, elapsedMs: Long, next: Segment?, paused: B
     ) {
         when (seg.kind) {
             SegKind.READY -> {
-                DemoVideo(v, Modifier.height(240.dp), paused = paused)
+                DemoVideo(v, Modifier.height(240.dp), paused = paused, speed = if (v.dose == Dose.REPS) v.tempo / v.pace else 1f)
                 Spacer(Modifier.height(12.dp))
                 Text("Next up", style = Type.smallBold, color = Sb.Glacier)
                 Spacer(Modifier.height(4.dp))
@@ -337,11 +372,11 @@ private fun SegmentView(seg: Segment, elapsedMs: Long, next: Segment?, paused: B
                 Text("$remaining", style = Type.giant, color = Sb.Beacon)
             }
             SegKind.WORK -> {
-                val tempoMsArt = v.tempo * 1000L
+                val tempoMsArt = seg.repMs
                 val withinArt = (elapsedMs % tempoMsArt).toFloat() / tempoMsArt
                 val repIndex = if (v.dose == Dose.REPS) (elapsedMs / tempoMsArt).toInt() else 0
                 if (Demos.has(LocalContext.current, v)) {
-                    DemoVideo(v, Modifier.height(220.dp), repKey = "$segIndex-$repIndex", paused = paused)
+                    DemoVideo(v, Modifier.height(220.dp), repKey = "$segIndex-$repIndex", paused = paused, speed = v.tempo * 1000f / seg.repMs)
                 } else {
                     MoveArt(
                         v,
@@ -352,7 +387,9 @@ private fun SegmentView(seg: Segment, elapsedMs: Long, next: Segment?, paused: B
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(v.name, style = Type.title, color = Sb.Snow, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (seg.move.sides > 1) {
+                if (v.alternating) {
+                    Text("Alternate sides each rep", style = Type.body, color = Sb.GlacierFaint)
+                } else if (seg.move.sides > 1) {
                     Text(if (seg.side == 1) "First side" else "Second side", style = Type.body, color = Sb.GlacierFaint)
                 }
                 Spacer(Modifier.height(12.dp))
@@ -360,15 +397,15 @@ private fun SegmentView(seg: Segment, elapsedMs: Long, next: Segment?, paused: B
                     Text("$remaining", style = Type.giant, color = Sb.Snow)
                     Text("seconds left", style = Type.body, color = Sb.GlacierFaint)
                 } else {
-                    val tempoMs = v.tempo * 1000L
-                    val rep = ((elapsedMs / tempoMs) + 1).toInt().coerceAtMost(seg.move.dose)
+                    val tempoMs = seg.repMs
+                    val rep = ((elapsedMs / tempoMs) + 1).toInt().coerceAtMost(seg.reps)
                     val within = (elapsedMs % tempoMs).toFloat() / tempoMs
                     val drive = (1f / v.tempo).coerceIn(0.2f, 0.5f)
                     val driveFirst = art?.let { Art.driveFirst(it) } ?: false
                     val inDrive = if (driveFirst) within < drive else within >= 1f - drive
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text("$rep", style = Type.giant, color = Sb.Snow)
-                        Text(" of ${seg.move.dose}", style = Type.lead, color = Sb.GlacierFaint, modifier = Modifier.padding(bottom = 22.dp))
+                        Text(" of ${seg.reps}", style = Type.lead, color = Sb.GlacierFaint, modifier = Modifier.padding(bottom = 22.dp))
                     }
                     Spacer(Modifier.height(8.dp))
                     TempoBar(within)
@@ -486,9 +523,11 @@ internal fun PlayerBody(
     onClose: () -> Unit,
     soundOn: Boolean = false,
     onToggleSound: () -> Unit = {},
+    voiceOn: Boolean = false,
+    onToggleVoice: () -> Unit = {},
 ) {
     val seg = segs[index]
-    val progress = (index + elapsedMs / (seg.seconds * 1000f)) / segs.size
+    val progress = (index + elapsedMs / seg.ms.coerceAtLeast(1).toFloat()) / segs.size
 
     Box(
         Modifier
@@ -510,15 +549,9 @@ internal fun PlayerBody(
                     color = Sb.GlacierFaint,
                     modifier = Modifier.weight(1f),
                 )
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .border(1.dp, Sb.Glacier, RoundedCornerShape(16.dp))
-                        .clickable(role = Role.Switch, onClick = onToggleSound)
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Text(if (soundOn) "Sound on" else "Sound off", style = Type.smallBold, color = if (soundOn) Sb.Snow else Sb.GlacierFaint)
-                }
+                ToggleChip(if (voiceOn) "Voice on" else "Voice off", voiceOn, onToggleVoice)
+                Spacer(Modifier.width(8.dp))
+                ToggleChip(if (soundOn) "Sound on" else "Sound off", soundOn, onToggleSound)
                 IconButton(onClick = onClose) {
                     Icon(Icons.Filled.Close, contentDescription = "End session", tint = Sb.Snow)
                 }
@@ -560,4 +593,18 @@ internal fun PlayerBody(
         }
     }
 
+}
+
+@Composable
+private fun ToggleChip(label: String, on: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (on) Sb.Glacier.copy(alpha = 0.35f) else Color.Transparent)
+            .border(1.dp, Sb.Glacier, RoundedCornerShape(16.dp))
+            .clickable(role = Role.Switch, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        Text(label, style = Type.smallBold, color = if (on) Sb.Snow else Sb.GlacierFaint, maxLines = 1)
+    }
 }

@@ -29,6 +29,10 @@ data class Settings(
     val recap: Boolean = true,
     /** Soft audio cues during sessions. Off unless turned on. */
     val sound: Boolean = false,
+    /** Spoken coaching: names, counts, switches. */
+    val voice: Boolean = false,
+    /** The coach also reads a one-line form tip before each move. */
+    val voiceTips: Boolean = true,
     /** SKI counts down to a trip; STRENGTH runs a block that ends on [tripDate]. */
     val goal: Goal = Goal.SKI,
     /** First day ever trained. Chains and stats run from here even when a new block starts. */

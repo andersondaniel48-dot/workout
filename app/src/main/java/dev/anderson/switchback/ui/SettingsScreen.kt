@@ -399,8 +399,13 @@ fun NotificationPermissionButton() {
     }
 }
 
+private object VoicePackCheck {
+    fun hasPack(ctx: Context): Boolean = ctx.assets.list("voice")?.any { it.endsWith(".mp3") } ?: false
+}
+
 @Composable
 private fun ReminderBlock(state: AppState, store: Store) {
+    val ctx = LocalContext.current
     NotificationPermissionButton()
     Spacer(Modifier.height(16.dp))
     ToggleRow(
@@ -408,6 +413,25 @@ private fun ReminderBlock(state: AppState, store: Store) {
         "If a session is still open, you get a nudge 20 minutes later and a last call at 50.",
         state.settings.nudges,
     ) { on -> store.update { it.copy(settings = it.settings.copy(nudges = on)) } }
+    ToggleRow(
+        "Voice coach",
+        "Calls out each exercise, counts you in, counts your reps and tells you when to switch sides. Music lowers while it talks.",
+        state.settings.voice,
+    ) { on -> store.update { it.copy(settings = it.settings.copy(voice = on)) } }
+    if (state.settings.voice) {
+        ToggleRow(
+            "Form tips",
+            "Before each exercise in the first round, the coach reads one form tip.",
+            state.settings.voiceTips,
+        ) { on -> store.update { it.copy(settings = it.settings.copy(voiceTips = on)) } }
+        val hasPack = remember { runCatching { VoicePackCheck.hasPack(ctx) }.getOrDefault(false) }
+        Text(
+            if (hasPack) "Using the studio voice." else "Using your phone's voice. A studio voice can be added; see the README.",
+            style = Type.small,
+            color = Sb.InkSoft,
+        )
+        Spacer(Modifier.height(6.dp))
+    }
     ToggleRow(
         "Sound during sessions",
         "A soft tick on each rep, a lighter cue when it's time to push, and a chime when you finish. Uses media volume.",
