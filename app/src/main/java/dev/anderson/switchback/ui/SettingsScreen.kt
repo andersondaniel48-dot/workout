@@ -287,8 +287,11 @@ fun SessionTimes(state: AppState, store: Store) {
         TimeDialog(times[idx], onDismiss = { editing = -1 }) { picked ->
             store.update { st ->
                 val list = Planner.times(st.settings).toMutableList()
-                if (idx < list.size) list[idx] = picked
-                st.copy(settings = st.settings.copy(times = list.sorted().map { it.toString() }.distinct()))
+                // Two sessions can't share a time; nudge a clash 15 minutes later.
+                var t = picked
+                while (list.withIndex().any { (i, x) -> i != idx && x == t }) t = t.plusMinutes(15)
+                if (idx < list.size) list[idx] = t
+                st.copy(settings = st.settings.copy(times = list.sorted().map { it.toString() }))
             }
             editing = -1
         }
@@ -338,25 +341,31 @@ fun ScheduleBlock(state: AppState, store: Store) {
     Text("Sunday is always a rest day.", style = Type.small, color = Sb.InkSoft)
 }
 
-private fun notificationsAllowed(ctx: Context) =
-    Build.VERSION.SDK_INT < 33 ||
-        ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-
 @Composable
 fun NotificationPermissionButton() {
     val ctx = LocalContext.current
-    var allowed by remember { mutableStateOf(notificationsAllowed(ctx)) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        allowed = granted
-        if (!granted) {
-            runCatching {
-                ctx.startActivity(
-                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
-            }
+    var checks by remember { mutableIntStateOf(0) }
+    // Re-check whenever the screen comes back, e.g. after the system settings page.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    androidx.compose.runtime.DisposableEffect(lifecycle) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) checks++ }
+        lifecycle.addObserver(obs)
+        onDispose { lifecycle.removeObserver(obs) }
+    }
+    val allowed = remember(checks) { dev.anderson.switchback.notify.Reminders.canPost(ctx) }
+    val openSettings = {
+        runCatching {
+            ctx.startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
         }
+        Unit
+    }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        checks++
+        if (!granted) openSettings()
     }
     if (allowed) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -366,7 +375,9 @@ fun NotificationPermissionButton() {
         }
     } else {
         BeaconButton("Allow reminders", {
-            if (Build.VERSION.SDK_INT >= 33) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            val needsRuntime = Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            if (needsRuntime) launcher.launch(Manifest.permission.POST_NOTIFICATIONS) else openSettings()
         }, Modifier.fillMaxWidth())
     }
 }
@@ -463,7 +474,7 @@ private fun UpdateBlock() {
         is UpdateState.Downloading -> "Downloading version 1.${s.build}: ${s.percent}%"
         is UpdateState.Installing -> "Installing version 1.${s.build}."
         is UpdateState.NeedsPermission -> "Version 1.${s.build} is ready. Allow Switchback to install updates first."
-        is UpdateState.Waiting -> "Version 1.${s.build} will install after your session."
+        is UpdateState.Ready -> "Version 1.${s.build} is downloaded. It installs when you leave the app, or now if you tap below."
         is UpdateState.Failed -> s.message
     }
     Text(text, style = Type.small, color = Sb.InkSoft)
@@ -477,6 +488,10 @@ private fun UpdateBlock() {
                 )
             }
         }, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(10.dp))
+    }
+    if (st is UpdateState.Ready) {
+        BeaconButton("Install now", { Updater.installIfReady(ctx.applicationContext) }, Modifier.fillMaxWidth())
         Spacer(Modifier.height(10.dp))
     }
     QuietButton("Check for updates", {

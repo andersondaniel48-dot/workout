@@ -23,6 +23,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
@@ -37,7 +39,8 @@ sealed interface UpdateState {
     data class Downloading(val build: Int, val percent: Int) : UpdateState
     data class Installing(val build: Int) : UpdateState
     data class NeedsPermission(val build: Int) : UpdateState
-    data class Waiting(val build: Int) : UpdateState
+    /** Downloaded; installs when the app goes to the background, or right away on request. */
+    data class Ready(val build: Int) : UpdateState
     data class Failed(val message: String) : UpdateState
 }
 
@@ -96,39 +99,64 @@ object Updater {
         }
     }
 
+    private val lock = Mutex()
+
+    @Volatile
+    private var downloaded: Pair<File, Int>? = null
+
     /**
-     * @param fromUser true when the person tapped "Check for updates" in settings.
+     * Checks GitHub and downloads a newer build. Installing restarts the app, so
+     * while it's on screen the install waits until you leave it (or tap Install now).
+     *
+     * @param fromUser true when the person asked for it in settings.
      */
-    suspend fun checkAndInstall(ctx: Context, fromUser: Boolean): UpdateState {
+    suspend fun checkAndInstall(ctx: Context, fromUser: Boolean): UpdateState = lock.withLock {
         set(UpdateState.Checking)
         val rel = runCatching { latest() }.getOrNull()
         val result: UpdateState = when {
             rel == null -> if (fromUser) UpdateState.Failed("Couldn't reach GitHub. Check your connection.") else UpdateState.Idle
             rel.build <= BuildConfig.VERSION_CODE -> UpdateState.UpToDate
             Build.VERSION.SDK_INT >= 26 && !ctx.packageManager.canRequestPackageInstalls() -> UpdateState.NeedsPermission(rel.build)
-            MainActivity.inWorkout && !fromUser -> UpdateState.Waiting(rel.build)
             else -> try {
-                val apk = download(ctx, rel)
-                install(ctx, apk, rel.build)
-                UpdateState.Installing(rel.build)
+                val have = downloaded
+                val apk = if (have != null && have.second == rel.build && have.first.exists()) have.first else download(ctx, rel)
+                downloaded = apk to rel.build
+                val quiet = !MainActivity.visible && !MainActivity.inWorkout
+                if (fromUser || quiet) {
+                    install(ctx, apk, rel.build)
+                    UpdateState.Installing(rel.build)
+                } else {
+                    UpdateState.Ready(rel.build)
+                }
             } catch (e: Exception) {
                 UpdateState.Failed("Update failed: ${e.message ?: e.javaClass.simpleName}")
             }
         }
         set(result)
-        return result
+        result
+    }
+
+    /** Called when the app leaves the screen, or when the person taps Install now. */
+    fun installIfReady(ctx: Context) {
+        val (apk, build) = downloaded ?: return
+        if (MainActivity.inWorkout || !apk.exists() || build <= BuildConfig.VERSION_CODE) return
+        runCatching { install(ctx, apk, build) }
+            .onSuccess { set(UpdateState.Installing(build)) }
+            .onFailure { set(UpdateState.Failed("Update failed: ${it.message ?: it.javaClass.simpleName}")) }
     }
 
     private suspend fun download(ctx: Context, rel: Release): File = withContext(Dispatchers.IO) {
-        val out = File(ctx.cacheDir, "update.apk")
+        val out = File(ctx.cacheDir, "update-${rel.build}.apk")
+        val part = File(ctx.cacheDir, "update.part")
         val conn = URL(rel.apkUrl).openConnection() as HttpURLConnection
         try {
             conn.instanceFollowRedirects = true
             conn.connectTimeout = 20_000
             conn.readTimeout = 60_000
             val total = conn.contentLengthLong
+            if (conn.responseCode !in 200..299) error("GitHub returned ${conn.responseCode}")
             conn.inputStream.use { input ->
-                out.outputStream().use { output ->
+                part.outputStream().use { output ->
                     val buf = ByteArray(64 * 1024)
                     var read: Int
                     var sum = 0L
@@ -139,6 +167,9 @@ object Updater {
                     }
                 }
             }
+            if (total > 0 && part.length() != total) error("Download was cut short")
+            ctx.cacheDir.listFiles { f -> f.name.startsWith("update-") && f.name.endsWith(".apk") }?.forEach { it.delete() }
+            if (!part.renameTo(out)) error("Couldn't save the update")
         } finally {
             conn.disconnect()
         }

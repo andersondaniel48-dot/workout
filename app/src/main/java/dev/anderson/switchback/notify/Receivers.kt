@@ -14,7 +14,8 @@ class AlarmReceiver : BroadcastReceiver() {
         val date = intent.getStringExtra(Reminders.EXTRA_DATE)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         val slot = intent.getIntExtra(Reminders.EXTRA_SLOT, -1)
         val kind = intent.getStringExtra(Reminders.EXTRA_KIND)?.let { runCatching { Reminders.Kind.valueOf(it) }.getOrNull() }
-        if (date != null && slot >= 0 && kind != null && state.record(date.toString(), slot) == null) {
+        // Don't buzz someone who's already mid-workout.
+        if (date != null && slot >= 0 && kind != null && state.record(date.toString(), slot) == null && !dev.anderson.switchback.MainActivity.inWorkout) {
             Reminders.post(context, state, date, slot, kind)
             if (kind == Reminders.Kind.SNOOZE) {
                 app.store.update { it.copy(snoozes = it.snoozes - slotKey(date.toString(), slot)) }

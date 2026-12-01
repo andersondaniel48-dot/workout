@@ -102,11 +102,22 @@ fun OnboardingScreen(state: AppState, store: Store) {
 
             Spacer(Modifier.height(40.dp))
             BeaconButton("Start climbing", {
-                store.update {
-                    it.copy(
+                store.update { st ->
+                    var next = st.copy(
                         onboarded = true,
-                        settings = it.settings.copy(startDate = it.settings.startDate.ifBlank { today.toString() }),
+                        settings = st.settings.copy(startDate = st.settings.startDate.ifBlank { today.toString() }),
                     )
+                    // Sessions that were already over before you started don't count against you.
+                    val now = java.time.LocalTime.now()
+                    Planner.slotsFor(today, next.settings).forEachIndexed { i, t ->
+                        if (t.isBefore(now.minusMinutes(50)) && next.record(today.toString(), i) == null) {
+                            next = Planner.logSession(
+                                next, Planner.buildSession(next, today, i), dev.anderson.switchback.data.Status.FROZEN,
+                                reason = "Before you started",
+                            )
+                        }
+                    }
+                    next
                 }
             }, Modifier.fillMaxWidth())
             Spacer(Modifier.height(40.dp))

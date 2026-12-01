@@ -10,7 +10,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -84,11 +90,21 @@ fun DemoVideo(
             player.seekTo(0)
         }
     }
-    LaunchedEffect(player, paused) { player.playWhenReady = !paused }
+
+    // Stop decoding when the app isn't on screen, and honour the workout's pause.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var resumed by remember { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, _ -> resumed = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(player, paused, resumed) { player.playWhenReady = !paused && resumed }
 
     AndroidView(
+        // Attach the surface once. Re-attaching on every recomposition (the player
+        // recomposes 20 times a second) makes the video flicker.
         factory = { c -> TextureView(c).also { player.setVideoTextureView(it) } },
-        update = { player.setVideoTextureView(it) },
         modifier = modifier
             .aspectRatio(1f)
             .clip(RoundedCornerShape(24.dp))

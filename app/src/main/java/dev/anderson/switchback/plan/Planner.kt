@@ -377,16 +377,20 @@ object Planner {
             d = d.plusDays(1)
         }
         var done = 0f
+        var paused = 0
         state.log.forEach { r ->
             val rd = runCatching { LocalDate.parse(r.date) }.getOrNull() ?: return@forEach
             if (rd.isBefore(start) || !rd.isBefore(trip)) return@forEach
-            done += when (r.status) {
-                Status.DONE -> 1f
-                Status.MINI -> 0.5f
-                Status.FROZEN -> 0.5f
-                Status.SKIPPED -> 0f
+            when (r.status) {
+                Status.DONE -> done += 1f
+                Status.MINI -> done += 0.5f
+                // A paused (sick or away) session comes off the plan rather than counting as done.
+                Status.FROZEN -> paused++
+                Status.SKIPPED -> Unit
             }
         }
+        total -= paused
+        elapsed = (elapsed - paused).coerceAtLeast(0)
         val days = ChronoUnit.DAYS.between(start, trip).coerceAtLeast(7)
         val weeks = ((days + 6) / 7).toInt()
         val safeTotal = total.coerceAtLeast(1)

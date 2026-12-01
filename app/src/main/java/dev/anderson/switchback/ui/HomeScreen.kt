@@ -48,11 +48,14 @@ import dev.anderson.switchback.data.Status
 import dev.anderson.switchback.data.Store
 import dev.anderson.switchback.data.slotKey
 import dev.anderson.switchback.notify.ActionReceiver
+import dev.anderson.switchback.notify.Reminders
 import dev.anderson.switchback.plan.AdviceAction
 import dev.anderson.switchback.plan.Planner
 import dev.anderson.switchback.plan.Session
 import dev.anderson.switchback.plan.SlotState
 import dev.anderson.switchback.plan.SlotView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import java.time.DayOfWeek
 import java.time.Instant
@@ -77,10 +80,14 @@ fun formatDuration(seconds: Int): String {
 
 @Composable
 fun rememberNow(): LocalDateTime {
-    val now by produceState(LocalDateTime.now()) {
-        while (true) {
-            delay(30_000)
-            value = LocalDateTime.now()
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val now by produceState(LocalDateTime.now(), lifecycle) {
+        // Refresh right away when the app comes back (it may be a new day), then every 30 seconds while visible.
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                value = LocalDateTime.now()
+                delay(30_000)
+            }
         }
     }
     return now
@@ -97,12 +104,13 @@ fun HomeScreen(
     val now = rememberNow()
     val today = now.toLocalDate()
     val s = state.settings
-    val climb = remember(state, today) { Planner.climb(state, now) }
+    val climb = remember(state, now) { Planner.climb(state, now) }
     val chain = remember(state, today) { Planner.chain(state, today) }
     val phase = Planner.phase(today, s)
     val slots = remember(state, now) { Planner.day(state, today, now) }
     var skipTarget by remember { mutableStateOf<SlotView?>(null) }
     var demo by remember { mutableStateOf<RungRef?>(null) }
+    var expandedSlot by remember(today) { mutableStateOf<Int?>(null) }
     val appContext = LocalContext.current.applicationContext
 
     Column(
@@ -157,6 +165,23 @@ fun HomeScreen(
                 )
             }
 
+            if (!Reminders.canPost(appContext)) {
+                Spacer(Modifier.height(24.dp))
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Sb.Ice)
+                        .padding(20.dp)
+                ) {
+                    Text("Reminders are off, so sessions can't find you.", style = Type.bodyBold, color = Sb.Ink)
+                    Spacer(Modifier.height(14.dp))
+                    NotificationPermissionButton()
+                }
+            }
+
+            UpdateNotice()
+
             if (Planner.needsCheckIn(state, today)) {
                 Spacer(Modifier.height(24.dp))
                 CheckIn(state, store, today)
@@ -178,10 +203,13 @@ fun HomeScreen(
                 ClosedDay(state, today)
             } else {
                 slots.forEach { slot ->
+                    val pending = slot.record == null && slot.date == today
                     SlotRow(
                         state = state,
                         view = slot,
                         now = now,
+                        expanded = pending && (expandedSlot?.let { it == slot.slot } ?: (slot.state == SlotState.OPEN)),
+                        onExpand = { if (pending) expandedSlot = slot.slot },
                         onStart = { mini -> onStart(slot.date, slot.slot, mini) },
                         onSnooze = { ActionReceiver.snooze(appContext, slot.date, slot.slot) },
                         onSkip = { skipTarget = slot },
@@ -219,6 +247,7 @@ fun HomeScreen(
                 store.update { st ->
                     Planner.logSession(st, Planner.buildSession(st, target.date, target.slot), Status.SKIPPED, reason = reason)
                 }
+                Reminders.cancel(appContext, target.date, target.slot)
                 skipTarget = null
             },
             onFreezeDay = {
@@ -229,6 +258,7 @@ fun HomeScreen(
                     }
                     next
                 }
+                Planner.day(state, target.date).forEach { Reminders.cancel(appContext, it.date, it.slot) }
                 skipTarget = null
             },
         )
@@ -295,10 +325,9 @@ private fun CheckIn(state: AppState, store: Store, today: LocalDate) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             QuietButton("Too much", {
                 store.update { st ->
-                    val times = if (st.settings.times.size > 2) st.settings.times.take(2) else st.settings.times
                     st.copy(
                         dial = (st.dial - 0.1f).coerceAtLeast(0.8f),
-                        settings = st.settings.copy(times = times),
+                        settings = if (st.settings.times.size > 2) setSessionCount(st.settings, 2) else st.settings,
                         checkIns = st.checkIns + week,
                     )
                 }
@@ -306,10 +335,10 @@ private fun CheckIn(state: AppState, store: Store, today: LocalDate) {
             QuietButton("About right", { store.update { it.copy(checkIns = it.checkIns + week) } })
             QuietButton("I want more", {
                 store.update { st ->
-                    val times = if (st.settings.times.size < 3) (st.settings.times + "16:30").distinct() else st.settings.times
+                    val three = st.settings.times.size >= 3
                     st.copy(
-                        dial = if (st.settings.times.size >= 3) (st.dial + 0.1f).coerceAtMost(1.2f) else st.dial,
-                        settings = st.settings.copy(times = times),
+                        dial = if (three) (st.dial + 0.1f).coerceAtMost(1.2f) else st.dial,
+                        settings = if (three) st.settings else setSessionCount(st.settings, 3),
                         checkIns = st.checkIns + week,
                     )
                 }
@@ -349,9 +378,11 @@ private fun SlotRow(
     onSnooze: () -> Unit,
     onSkip: () -> Unit,
     onDemo: (RungRef) -> Unit,
+    expanded: Boolean,
+    onExpand: () -> Unit,
 ) {
     val session = remember(state, view.date, view.slot) { Planner.buildSession(state, view.date, view.slot) }
-    val open = view.state == SlotState.OPEN
+    val open = expanded
     val snoozeEnd = state.snoozes[slotKey(view.date.toString(), view.slot)]
         ?.let { LocalDateTime.ofInstant(Instant.ofEpochMilli(it), ZoneId.systemDefault()) }
         ?.takeIf { it.isAfter(now) }
@@ -362,12 +393,13 @@ private fun SlotRow(
         SlotState.SKIPPED -> "Skipped"
         SlotState.FROZEN -> "Paused"
         SlotState.MISSED -> "Missed"
-        SlotState.OPEN -> when {
+        SlotState.OPEN, SlotState.UPCOMING -> when {
             snoozeEnd != null -> "Snoozed to ${snoozeEnd.toLocalTime().format(clockFmt)}"
-            now.toLocalTime().isBefore(view.time) -> "Up next"
-            else -> "Due now"
+            view.date.isAfter(now.toLocalDate()) -> "Later"
+            !now.toLocalTime().isBefore(view.time) -> "Due now"
+            view.state == SlotState.OPEN -> "Up next"
+            else -> "Later"
         }
-        SlotState.UPCOMING -> "Later"
     }
     val finished = view.state == SlotState.DONE || view.state == SlotState.MINI
     val dim = view.state == SlotState.SKIPPED || view.state == SlotState.FROZEN || view.state == SlotState.MISSED
@@ -378,6 +410,7 @@ private fun SlotRow(
             .padding(vertical = 6.dp)
             .clip(RoundedCornerShape(24.dp))
             .background(if (open) Sb.Ice else Color.Transparent)
+            .clickable(enabled = !open && view.record == null, role = Role.Button, onClick = onExpand)
             .padding(horizontal = if (open) 18.dp else 0.dp, vertical = 14.dp)
     ) {
         Row(verticalAlignment = Alignment.Top) {
@@ -621,6 +654,42 @@ private fun SkipSheet(
                     HoldToConfirm("Hold to skip anyway", onConfirmed = { onSkip(r) })
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun UpdateNotice() {
+    val ctx = LocalContext.current.applicationContext
+    val st by dev.anderson.switchback.update.Updater.state.collectAsStateWithLifecycle()
+    val text = when (val u = st) {
+        is dev.anderson.switchback.update.UpdateState.Ready -> "Version 1.${u.build} is ready. It installs when you leave the app."
+        is dev.anderson.switchback.update.UpdateState.NeedsPermission -> "Version 1.${u.build} is ready, but Switchback needs permission to install updates."
+        else -> return
+    }
+    Spacer(Modifier.height(24.dp))
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(Sb.Ice)
+            .padding(20.dp)
+    ) {
+        Text(text, style = Type.body, color = Sb.Ink)
+        Spacer(Modifier.height(14.dp))
+        if (st is dev.anderson.switchback.update.UpdateState.Ready) {
+            BeaconButton("Install now", { dev.anderson.switchback.update.Updater.installIfReady(ctx) })
+        } else {
+            BeaconButton("Allow app updates", {
+                runCatching {
+                    ctx.startActivity(
+                        android.content.Intent(
+                            android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            android.net.Uri.parse("package:${ctx.packageName}"),
+                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
+            })
         }
     }
 }

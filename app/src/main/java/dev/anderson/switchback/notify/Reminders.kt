@@ -132,8 +132,9 @@ object Reminders {
     fun notificationId(date: LocalDate, slot: Int): Int = ((date.toEpochDay() % 100_000).toInt() * 10) + slot
 
     fun canPost(ctx: Context): Boolean =
-        Build.VERSION.SDK_INT < 33 ||
-            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        (Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
+            NotificationManagerCompat.from(ctx).areNotificationsEnabled()
 
     fun openIntent(ctx: Context, date: LocalDate, slot: Int, mode: String, code: Int): PendingIntent {
         val i = Intent(ctx, MainActivity::class.java).apply {

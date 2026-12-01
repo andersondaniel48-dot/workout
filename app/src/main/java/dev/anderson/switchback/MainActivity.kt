@@ -69,6 +69,12 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
+    override fun onStop() {
+        super.onStop()
+        // A downloaded update installs once the app is out of the way.
+        if (!inWorkout && !isChangingConfigurations) Updater.installIfReady(applicationContext)
+    }
+
     private fun handle(intent: Intent?) {
         val date = intent?.getStringExtra(Reminders.EXTRA_DATE)?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return
         val slot = intent.getIntExtra(Reminders.EXTRA_SLOT, -1)

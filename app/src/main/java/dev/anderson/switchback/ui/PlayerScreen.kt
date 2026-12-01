@@ -147,6 +147,16 @@ fun PlayerScreen(
         }
     }
 
+    // Leaving the app mid-set pauses the clock instead of letting it run out.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) paused = true
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+
     val done = index >= segs.size
 
     fun finish() {
