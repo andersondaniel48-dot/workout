@@ -604,6 +604,26 @@ private fun HealthBlock(state: AppState, store: Store) {
             message = "Health Connect didn't get permission. You can allow it in the Health Connect app under App permissions."
         }
     }
+    val readLauncher = rememberLauncherForActivityResult(
+        androidx.health.connect.client.PermissionController.createRequestPermissionResultContract()
+    ) { granted ->
+        if (granted.any { it in dev.anderson.switchback.cloud.Health.READ_PERMISSIONS }) {
+            store.update { it.copy(healthRead = true) }
+            scope.launch {
+                runCatching { dev.anderson.switchback.cloud.Health.refresh(ctx.applicationContext, store) }
+                val st = store.state.value
+                val withHr = st.log.count { it.hrAvg > 0 }
+                val rec = st.recovery
+                message = when {
+                    withHr > 0 -> "Found heart rate for $withHr recent ${if (withHr == 1) "session" else "sessions"}."
+                    rec != null && (rec.sleepMinutes > 0 || rec.restingHr > 0) -> "Connected. Last night's sleep came through; session heart rate appears once your watch syncs."
+                    else -> "Connected, but there's no watch data in Health Connect yet. Check that Health Sync is sending heart rate and sleep there."
+                }
+            }
+        } else {
+            message = "Health Connect didn't get permission. You can allow it in the Health Connect app under App permissions."
+        }
+    }
     when (availability) {
         dev.anderson.switchback.cloud.Health.Availability.MISSING,
         dev.anderson.switchback.cloud.Health.Availability.NEEDS_UPDATE -> {
@@ -619,11 +639,27 @@ private fun HealthBlock(state: AppState, store: Store) {
         dev.anderson.switchback.cloud.Health.Availability.READY -> {
             ToggleRow(
                 "Send sessions to Health Connect",
-                "Each finished session is saved as a strength-training workout with its exercises in the notes, so it shows up in Fit and your watch app. Switchback only writes; it never reads your health data.",
+                "Each finished session is saved as a strength-training workout with its exercises in the notes, so it shows up in Fit and other health apps.",
                 state.healthSync,
             ) { on ->
                 if (on) launcher.launch(dev.anderson.switchback.cloud.Health.PERMISSIONS)
                 else store.update { it.copy(healthSync = false) }
+            }
+            ToggleRow(
+                "Use heart rate and sleep from your watch",
+                "Shows your heart rate for each session and offers a lighter day after a short night or a raised resting heart rate. Your watch data has to reach Health Connect first: for a Suunto, the Health Sync app does that. Switchback keeps only each session's average and peak and a summary of last night.",
+                state.healthRead,
+            ) { on ->
+                if (on) readLauncher.launch(dev.anderson.switchback.cloud.Health.READ_PERMISSIONS)
+                else store.update { it.copy(healthRead = false, recovery = null) }
+            }
+            if (state.healthRead) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "For steadier numbers, start a Strength workout on your watch when you start a session.",
+                    style = Type.small,
+                    color = Sb.InkSoft,
+                )
             }
         }
     }

@@ -78,6 +78,14 @@ class ScreenshotTest {
             }
             d = d.plusDays(1)
         }
+        // Watch data: heart rate on most full sessions and a short night.
+        state = state.copy(
+            healthRead = true,
+            log = state.log.mapIndexed { i, r ->
+                if (r.status == Status.DONE && i % 4 != 1) r.copy(hrAvg = 104 - i / 2 + (i % 3) * 3, hrMax = 128 - i / 3 + (i % 4) * 4) else r
+            },
+            recovery = dev.anderson.switchback.data.RecoverySnapshot(today.toString(), sleepMinutes = 5 * 60 + 20, restingHr = 61, restingBase = 55),
+        )
         return state
     }
 

@@ -44,7 +44,21 @@ data class Totals(
     val holdSeconds: Int,
 )
 
+/** Heart rate across sessions that have a reading. [points] are session averages, oldest first. */
+data class HeartStat(val points: List<Int>, val typical: Int, val peak: Int, val peakDate: String, val sessions: Int)
+
 object Stats {
+    /** Full sessions with a heart-rate reading, most recent [limit]. 60-second versions are too short to compare. */
+    fun heart(state: AppState, limit: Int = 24): HeartStat? {
+        val rs = state.log.filter { it.status == Status.DONE && it.hrAvg > 0 }.sortedBy { it.at }
+        if (rs.isEmpty()) return null
+        val recent = rs.takeLast(limit)
+        val sorted = recent.map { it.hrAvg }.sorted()
+        val median = if (sorted.size % 2 == 1) sorted[sorted.size / 2] else (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2
+        val top = rs.maxBy { it.hrMax }
+        return HeartStat(recent.map { it.hrAvg }, median, top.hrMax, top.date, rs.size)
+    }
+
     /** Every scheduled session from the start of the program up to now, oldest first. */
     fun past(state: AppState, now: LocalDateTime = LocalDateTime.now()): List<PastSlot> {
         val s = state.settings

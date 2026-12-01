@@ -1,6 +1,7 @@
 package dev.anderson.switchback.plan
 
 import dev.anderson.switchback.data.AppState
+import dev.anderson.switchback.data.RecoverySnapshot
 import dev.anderson.switchback.data.FamilyProgress
 import dev.anderson.switchback.data.Goal
 import dev.anderson.switchback.data.MoveLog
@@ -87,7 +88,7 @@ data class Climb(
     val total: Int,
 )
 
-enum class AdviceAction { EASE, PUSH }
+enum class AdviceAction { EASE, PUSH, REST }
 
 data class Advice(val id: String, val text: String, val accept: String, val action: AdviceAction)
 
@@ -530,6 +531,7 @@ object Planner {
         val easing = state.easeUntil?.let { !today.isAfter(LocalDate.parse(it)) } ?: false
         val week = weekKey(today)
         val candidates = mutableListOf<Advice>()
+        if (!easing) recoveryAdvice(state.recovery, today)?.let { candidates += it }
         if (missed >= 3 && !easing && state.dial >= 1f) {
             candidates += Advice(
                 "ease-$week",
@@ -551,6 +553,26 @@ object Planner {
         }
         return candidates.firstOrNull { it.id !in state.dismissedAdvice }
     }
+
+    /** Short night or a raised resting heart rate: offer a lighter day. */
+    fun recoveryAdvice(rec: RecoverySnapshot?, today: LocalDate): Advice? {
+        if (rec == null || rec.date != today.toString()) return null
+        val shortNight = rec.sleepMinutes in 1 until SHORT_NIGHT_MINUTES
+        val raised = rec.restingHr > 0 && rec.restingBase > 0 && rec.restingHr - rec.restingBase >= RAISED_BPM
+        if (!shortNight && !raised) return null
+        val sleep = "${rec.sleepMinutes / 60}h ${"%02d".format(rec.sleepMinutes % 60)}m"
+        val delta = rec.restingHr - rec.restingBase
+        val hrWord = if (rec.restingEstimated) "overnight heart rate" else "resting heart rate"
+        val text = when {
+            shortNight && raised -> "You slept $sleep and your $hrWord is $delta above usual. Lighten today's sessions so you still show up?"
+            shortNight -> "You slept $sleep last night. Lighten today's sessions so you still show up?"
+            else -> "Your $hrWord is $delta beats above usual, which can mean you're run down. Lighten today's sessions?"
+        }
+        return Advice("recover-$today", text, "Lighten today", AdviceAction.REST)
+    }
+
+    const val SHORT_NIGHT_MINUTES = 6 * 60
+    const val RAISED_BPM = 7
 
     fun nextMonday(today: LocalDate): LocalDate {
         var d = today.plusDays(1)

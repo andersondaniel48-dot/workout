@@ -173,6 +173,7 @@ fun HomeScreen(
                             when (advice.action) {
                                 AdviceAction.EASE -> st.copy(easeUntil = Planner.nextMonday(today).toString())
                                 AdviceAction.PUSH -> st.copy(dial = 1.15f)
+                                AdviceAction.REST -> st.copy(easeUntil = maxOf(st.easeUntil ?: "", today.toString()))
                             }.copy(dismissedAdvice = st.dismissedAdvice + advice.id)
                         }
                     },
@@ -458,6 +459,13 @@ private fun SlotRow(
                     style = Type.small,
                     color = Sb.InkSoft,
                 )
+                view.record?.takeIf { it.hrAvg > 0 }?.let { r ->
+                    Text(
+                        "Heart rate ${r.hrAvg} average, ${r.hrMax} peak",
+                        style = Type.small,
+                        color = Sb.InkSoft,
+                    )
+                }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (finished) {

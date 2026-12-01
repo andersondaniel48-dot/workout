@@ -59,6 +59,10 @@ class MainActivity : ComponentActivity() {
         visible = true
         val app = SwitchbackApp.of(this)
         Reminders.scheduleNext(this, app.store.state.value)
+        // Watch heart rate and sleep can only be read while the app is open.
+        if (app.store.state.value.healthRead && !inWorkout) {
+            lifecycleScope.launch { runCatching { dev.anderson.switchback.cloud.Health.refresh(applicationContext, app.store) } }
+        }
         val now = System.currentTimeMillis()
         if (now - lastUpdateCheck > 60 * 60 * 1000L && !inWorkout) {
             lastUpdateCheck = now

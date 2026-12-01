@@ -232,4 +232,53 @@ class PlannerTest {
         File("build/screens").mkdirs()
         File("build/screens/sample-plan.txt").writeText(out.toString())
     }
+
+    @Test
+    fun recoveryAdviceOnlyForShortNightsOrRaisedRestingHeartRate() {
+        val today = LocalDate.of(2026, 12, 2)
+        fun snap(sleep: Int, hr: Int, base: Int) =
+            dev.anderson.switchback.data.RecoverySnapshot(today.toString(), sleep, hr, base)
+        assertEquals(null, Planner.recoveryAdvice(snap(7 * 60, 55, 54), today))
+        assertEquals(null, Planner.recoveryAdvice(snap(0, 0, 0), today))
+        // Yesterday's snapshot never drives today's advice.
+        assertEquals(null, Planner.recoveryAdvice(snap(4 * 60, 70, 54), today.plusDays(1)))
+        val short = Planner.recoveryAdvice(snap(5 * 60 + 10, 55, 54), today)!!
+        assertTrue(short.text.contains("5h 10m"))
+        assertEquals(dev.anderson.switchback.plan.AdviceAction.REST, short.action)
+        val raised = Planner.recoveryAdvice(snap(7 * 60, 62, 54), today)!!
+        assertTrue(raised.text.contains("8 beats"))
+        // No baseline yet: a high reading alone doesn't count.
+        assertEquals(null, Planner.recoveryAdvice(snap(7 * 60, 70, 0), today))
+
+        // Once lightened, the card goes away.
+        val state = AppState(onboarded = true, settings = Settings(startDate = today.minusDays(3).toString()), recovery = snap(300, 0, 0))
+        assertEquals("recover-$today", Planner.advice(state, today)?.id)
+        assertEquals(null, Planner.advice(state.copy(easeUntil = today.toString()), today)?.id?.takeIf { it.startsWith("recover") })
+    }
+
+    @Test
+    fun sleepSpansMergeAndBaselineNeedsHistory() {
+        val h = 3_600_000L
+        // Watch and phone both logged the same night, overlapping.
+        assertEquals(8 * h, dev.anderson.switchback.cloud.Health.mergedMillis(listOf(0L to 7 * h, 1 * h to 8 * h)))
+        assertEquals(5 * h, dev.anderson.switchback.cloud.Health.mergedMillis(listOf(0L to 3 * h, 10 * h to 12 * h)))
+        assertEquals(0, dev.anderson.switchback.cloud.Health.typical(listOf(50, 52, 54)))
+        assertEquals(53, dev.anderson.switchback.cloud.Health.typical(listOf(50, 52, 54, 60)))
+    }
+
+    @Test
+    fun heartStatsUseFullSessionsOnly() {
+        val today = LocalDate.now()
+        val settings = Settings(startDate = today.minusDays(6).toString())
+        var state = AppState(onboarded = true, settings = settings)
+        assertEquals(null, dev.anderson.switchback.plan.Stats.heart(state))
+        val s = Planner.buildSession(state, today.minusDays(1), 0)
+        state = Planner.logSession(state, s, Status.DONE)
+        state = Planner.logSession(state, Planner.buildSession(state, today.minusDays(1), 1), Status.MINI)
+        state = state.copy(log = state.log.mapIndexed { i, r -> r.copy(hrAvg = 100 + i * 20, hrMax = 130 + i * 20, at = 1000L + i) })
+        val heart = dev.anderson.switchback.plan.Stats.heart(state)!!
+        assertEquals(1, heart.sessions)
+        assertEquals(100, heart.typical)
+        assertEquals(130, heart.peak)
+    }
 }

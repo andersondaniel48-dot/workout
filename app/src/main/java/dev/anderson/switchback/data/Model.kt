@@ -76,6 +76,23 @@ data class SlotRecord(
     val at: Long = 0,
     val moves: List<MoveLog> = emptyList(),
     val rounds: Int = 0,
+    /** Average and peak heart rate during the session, read back from Health Connect. 0 = none yet. */
+    val hrAvg: Int = 0,
+    val hrMax: Int = 0,
+)
+
+/** Last night, as read from Health Connect. Zero means no reading. */
+@Serializable
+data class RecoverySnapshot(
+    /** The morning this describes. */
+    val date: String,
+    val sleepMinutes: Int = 0,
+    val restingHr: Int = 0,
+    /** Typical resting heart rate over the two weeks before. */
+    val restingBase: Int = 0,
+    /** True when resting heart rate is the overnight low, not a reading the watch app saved. */
+    val restingEstimated: Boolean = false,
+    val fetchedAt: Long = 0,
 )
 
 @Serializable
@@ -99,6 +116,9 @@ data class AppState(
     val healthSync: Boolean = false,
     /** Sessions logged at or before this time are already in Health Connect. */
     val healthSyncedUntil: Long = 0,
+    /** Read heart rate and sleep from Health Connect (from a watch app or Health Sync). */
+    val healthRead: Boolean = false,
+    val recovery: RecoverySnapshot? = null,
     /** Goal end date whose "what's next" card has been answered. */
     val goalHandled: String? = null,
     /** Exercise catalog version these levels were saved against. */

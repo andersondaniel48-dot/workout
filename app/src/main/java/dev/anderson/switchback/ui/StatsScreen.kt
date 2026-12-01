@@ -123,6 +123,9 @@ fun StatsScreen(state: AppState, onBack: () -> Unit) {
             if (trends.isNotEmpty()) Section("Strength") { trends.forEach { TrendRow(it) } }
             val bests = Stats.bests(state)
             if (bests.isNotEmpty()) Section("Personal bests") { bests.forEach { BestRow(it) } }
+            val heart = Stats.heart(state)
+            val night = state.recovery?.takeIf { it.date == today.toString() && (it.sleepMinutes > 0 || it.restingHr > 0) }
+            if (heart != null || night != null) Section("Heart rate") { HeartBlock(heart, night) }
             Spacer(Modifier.height(48.dp))
             Spacer(Modifier.navigationBarsPadding())
         }
@@ -447,10 +450,53 @@ private fun TrendRow(t: Trend) {
     }
 }
 
-/** Position on the exercise's whole ladder, session by session. */
 @Composable
-private fun Sparkline(points: List<Float>, modifier: Modifier) {
-    Canvas(modifier.semantics { contentDescription = "Ladder progress over ${points.size} sessions" }) {
+private fun HeartBlock(heart: dev.anderson.switchback.plan.HeartStat?, night: dev.anderson.switchback.data.RecoverySnapshot?) {
+    if (heart != null) {
+        Row(Modifier.fillMaxWidth()) {
+            Figure("${heart.typical}", "Typical session average, bpm", Modifier.weight(1f))
+            Figure("${heart.peak}", "Highest peak, bpm, ${runCatching { LocalDate.parse(heart.peakDate).format(md) }.getOrDefault(heart.peakDate)}", Modifier.weight(1f))
+        }
+        if (heart.points.size > 1) {
+            Spacer(Modifier.height(18.dp))
+            Text("Average heart rate, last ${heart.points.size} sessions", style = Type.small, color = Sb.InkSoft)
+            Spacer(Modifier.height(6.dp))
+            Sparkline(
+                heart.points.map { it.toFloat() },
+                Modifier.fillMaxWidth().height(64.dp),
+                "Average heart rate over the last ${heart.points.size} sessions: ${heart.points.joinToString(", ")} beats per minute",
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "As you get stronger, the same work should sit a little lower on this line.",
+                style = Type.small,
+                color = Sb.InkSoft,
+            )
+        }
+    } else {
+        Text(
+            "Session heart rate shows up here once your watch syncs a session's data to Health Connect.",
+            style = Type.body,
+            color = Sb.InkSoft,
+        )
+    }
+    if (night != null) {
+        Spacer(Modifier.height(20.dp))
+        val parts = buildList {
+            if (night.sleepMinutes > 0) add("${night.sleepMinutes / 60}h ${"%02d".format(night.sleepMinutes % 60)}m of sleep")
+            if (night.restingHr > 0) {
+                val word = if (night.restingEstimated) "overnight low" else "resting heart rate"
+                add("$word ${night.restingHr}" + if (night.restingBase > 0) ", usually ${night.restingBase}" else "")
+            }
+        }
+        Text("Last night: ${parts.joinToString("; ")}.", style = Type.body, color = Sb.Ink)
+    }
+}
+
+/** A single line over sessions, with the latest point marked. */
+@Composable
+private fun Sparkline(points: List<Float>, modifier: Modifier, description: String = "Ladder progress over ${points.size} sessions") {
+    Canvas(modifier.semantics { contentDescription = description }) {
         val pad = 6.dp.toPx()
         val w = size.width - pad * 2
         val h = size.height - pad * 2
