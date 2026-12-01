@@ -310,7 +310,7 @@ private fun SegmentView(seg: Segment, elapsedMs: Long, next: Segment?) {
                     Spacer(Modifier.height(8.dp))
                     TempoBar(within)
                     Spacer(Modifier.height(8.dp))
-                    Text(if (lowering) "Slowly lower" else "Press up", style = Type.bodyBold, color = Sb.Snow)
+                    Text(if (lowering) "Control" else "Drive", style = Type.bodyBold, color = Sb.Snow)
                 }
                 Spacer(Modifier.height(20.dp))
                 Text(v.cue, style = Type.body, color = Sb.Ice)

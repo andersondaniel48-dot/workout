@@ -133,15 +133,24 @@ fun TopoMap(
         }
 
         // Week labels sit on index contours, breaking the line the way survey maps do.
-        val labelTheta = -0.35f
+        // Near the summit the contours bunch up, so labels that would collide are dropped.
+        val labelTheta = 0.05f
+        val summitPoint = g.trailPoint(1f)
+        val placed = mutableListOf<androidx.compose.ui.geometry.Rect>()
+        val gap = 6f * density
         for (wk in 1 until weeks) {
             val e = wk.toFloat() / weeks
             val p = g.point(e, labelTheta)
             val layout = measurer.measure("Week $wk", labelStyle)
             val tl = Offset(p.x - layout.size.width / 2f, p.y - layout.size.height / 2f)
-            if (tl.x < 0 || tl.x + layout.size.width > size.width || tl.y < 0) continue
+            val rect = androidx.compose.ui.geometry.Rect(tl, Size(layout.size.width.toFloat(), layout.size.height.toFloat()))
+            val clearOfSummit = (p - summitPoint).getDistance() > 60f * density
+            val fits = rect.left >= 0 && rect.right <= size.width && rect.top >= 0 && rect.bottom <= size.height
+            val collides = placed.any { it.inflate(gap).overlaps(rect) }
+            if (!fits || !clearOfSummit || collides) continue
             drawRect(paper, topLeft = tl - Offset(4f, 1f), size = Size(layout.size.width + 8f, layout.size.height + 2f))
             drawText(layout, topLeft = tl)
+            placed += rect
         }
 
         // Whole route, dashed.
@@ -184,7 +193,10 @@ fun TopoMap(
         drawCircle(paper, radius = 10f * density, center = you)
         drawCircle(Sb.Beacon, radius = 7f * density, center = you)
         val youLayout = measurer.measure("You", youStyle)
-        drawText(youLayout, topLeft = Offset(you.x + 13f * density, you.y - youLayout.size.height / 2f))
+        drawText(
+            youLayout,
+            topLeft = Offset(you.x - youLayout.size.width / 2f, you.y - 14f * density - youLayout.size.height),
+        )
     }
 }
 

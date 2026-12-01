@@ -33,7 +33,7 @@ import java.time.temporal.ChronoUnit
 fun OnboardingScreen(state: AppState, store: Store) {
     val today = LocalDate.now()
     val trip = Planner.trip(state.settings)
-    val weeks = (ChronoUnit.DAYS.between(today, trip) / 7).coerceAtLeast(1)
+    val weeks = ((ChronoUnit.DAYS.between(today, trip) + 3) / 7).coerceAtLeast(1)
     var pickingTrip by remember { mutableStateOf(false) }
     val weekWord = listOf("Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve")
         .getOrNull(weeks.toInt()) ?: "$weeks"

@@ -18,7 +18,7 @@ import kotlin.math.roundToInt
 
 enum class SessionType(val title: String, val blocks: List<List<String>>) {
     A("Push + core", listOf(listOf("push"), listOf("shoulders", "triceps"), listOf("core"))),
-    B("Pull + arms", listOf(listOf("pull"), listOf("biceps"), listOf("row", "triceps"))),
+    B("Pull + arms", listOf(listOf("pull"), listOf("biceps"), listOf("triceps", "row"))),
     C("Ski legs", listOf(listOf("squat"), listOf("lateral"), listOf("side"))),
 }
 
@@ -191,23 +191,25 @@ object Planner {
 
         val baseScale = effectiveDial(state, date) * phase(date, s).doseFactor
 
-        fun planWith(scale: Float) = familyIds.map { id ->
+        fun plan(id: String, scale: Float): PlannedMove {
             val fp = progressFor(state, id)
             val fam = Catalog[id]
             val level = fp.level.coerceIn(0, fam.ladder.lastIndex)
             val v = fam.ladder[level]
-            PlannedMove(id, v, level, dose(v, fp, scale, date))
+            return PlannedMove(id, v, level, dose(v, fp, scale, date))
         }
 
-        var scale = baseScale
-        var moves = planWith(scale)
-        var rounds = 2
         fun total(ms: List<PlannedMove>, r: Int) = r * ms.sumOf { it.workSeconds + READY_SECONDS }
 
-        repeat(6) {
+        // Over the five-minute cap? Trim the longest move first so the short ones keep progressing.
+        val scales = MutableList(familyIds.size) { baseScale }
+        val moves = familyIds.mapIndexed { i, id -> plan(id, scales[i]) }.toMutableList()
+        var rounds = 2
+        repeat(24) {
             if (total(moves, rounds) > CAP_SECONDS) {
-                scale *= 0.88f
-                moves = planWith(scale)
+                val longest = moves.indices.maxBy { moves[it].workSeconds }
+                scales[longest] *= 0.9f
+                moves[longest] = plan(familyIds[longest], scales[longest])
             }
         }
         if (total(moves, rounds) > CAP_SECONDS) rounds = 1

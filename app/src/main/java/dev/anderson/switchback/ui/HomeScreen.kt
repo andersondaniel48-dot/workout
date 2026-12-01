@@ -109,7 +109,7 @@ fun HomeScreen(
             .background(Sb.Snow)
             .verticalScroll(rememberScrollState())
     ) {
-        Box(Modifier.fillMaxWidth().height(420.dp)) {
+        Box(Modifier.fillMaxWidth().height(380.dp)) {
             TopoMap(
                 progress = climb.progress,
                 expected = climb.expected,
@@ -425,8 +425,8 @@ private fun SlotRow(
             )
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                QuietButton("60 seconds", { onStart(true) }, modifier = Modifier.weight(1f))
-                QuietButton("Snooze 15", onSnooze, modifier = Modifier.weight(1f))
+                QuietButton("60 sec", { onStart(true) }, modifier = Modifier.weight(1f))
+                QuietButton("Snooze", onSnooze, modifier = Modifier.weight(1f))
                 QuietButton("Skip", onSkip, modifier = Modifier.weight(1f), color = Sb.InkSoft)
             }
         }
