@@ -56,6 +56,8 @@ data class ArtProp(
 data class ArtMove(
     /** "down": the controlled phase comes first (push-ups, squats). "up": the lift comes first (curls, pull-ups). */
     val order: String = "down",
+    /** Two reps per cycle, one per side. */
+    val alt: Boolean = false,
     /** Point in the cycle where the movement turns around. */
     val turn: Float = 0.5f,
     /** Front-on view: both sides drawn at full strength. */

@@ -11,7 +11,7 @@ export const RemotionRoot: React.FC = () => {
           key={c.id}
           id={c.id}
           component={ExerciseClip}
-          durationInFrames={(c.tempo ?? 4) * FPS}
+          durationInFrames={(c.tempo ?? 4) * FPS * (c.alt ? 2 : 1)}
           fps={FPS}
           width={720}
           height={720}

@@ -30,6 +30,8 @@ data class Variant(
     val switchSecs: Int = 5,
     /** Sides alternate rep by rep (dead bug, lateral lunge): no pause to switch. */
     val alternating: Boolean = false,
+    /** What a "side" is called for this move: "side" or "arm". */
+    val sideWord: String = "side",
 ) {
     val increment: Int get() = if (dose == Dose.HOLD) 5 else 1
     val steps: Int get() = ((top - base) / increment).coerceAtLeast(1)
@@ -37,14 +39,14 @@ data class Variant(
     val range: String
         get() {
             val r = if (dose == Dose.HOLD) "$base–${top}s" else "$base–$top reps"
-            return if (perSide) "$r each side" else r
+            return if (perSide) "$r each $sideWord" else r
         }
     /** Needs the pull-up bar or dumbbells (a chair is assumed to be anywhere). */
     val needsGear: Boolean get() = gear?.let { "Dumbbell" in it || "Pull-up bar" in it } ?: false
     val tempoNote: String?
         get() = when {
             dose == Dose.HOLD -> null
-            alternating -> "Alternate sides each rep"
+            alternating -> if (sideWord == "arm") "Alternate arms" else "Alternate sides each rep"
             pace >= 6.5f -> "Lower for 5 seconds"
             pace >= 4.5f -> "Lower for 3 to 4 seconds"
             pace >= 3.5f -> "Lower for 2 to 3 seconds"
@@ -172,28 +174,28 @@ object Catalog {
     val biceps = Family(
         "biceps", "Curl", ladder = listOf(
             Variant(
-                "Hammer curl", "Palms facing in, elbows pinned to your sides.",
+                "Hammer curl", "Palms facing in, elbows pinned. Alternate arms: right, then left.",
                 listOf(
                     "Stand tall with a dumbbell in each hand, palms facing your thighs.",
-                    "Curl one arm up without moving your elbow forward. Alternate arms.",
-                    "Lower all the way down; no swinging from your back.",
-                ), "curl", Dose.REPS, 6, 12, gear = DB,
+                    "Curl the right arm up and lower it, then the left. Each arm gets the full count.",
+                    "Keep your elbows against your sides; no swinging from your back.",
+                ), "curl", Dose.REPS, 5, 10, perSide = true, sideWord = "arm", gear = DB,
             ),
             Variant(
-                "Dumbbell curl", "Palms up, elbows still. Alternate arms.",
+                "Dumbbell curl", "Palms up, elbows still. Alternate arms: right, then left.",
                 listOf(
                     "Palms face forward with your elbows against your sides.",
-                    "Curl until the weight is at shoulder height. Alternate arms.",
+                    "Curl one arm to shoulder height and lower it, then the other. Each arm gets the full count.",
                     "If you have to lean back to lift it, slow down instead.",
-                ), "curl", Dose.REPS, 6, 12, gear = DB,
+                ), "curl", Dose.REPS, 5, 10, perSide = true, sideWord = "arm", gear = DB,
             ),
             Variant(
-                "Slow dumbbell curl", "Curl up in one second, lower for four.",
+                "Slow dumbbell curl", "Both arms together. Curl up in one second, lower for three.",
                 listOf(
-                    "Same as the dumbbell curl.",
-                    "Lower for four full seconds.",
-                    "Keep your wrists straight the whole way.",
-                ), "curl", Dose.REPS, 5, 10, tempo = 5, gear = DB,
+                    "Both arms curl at the same time, palms up, elbows against your sides.",
+                    "Lift in one second, then lower for a slow three.",
+                    "Keep your wrists straight and stop before your elbows drift forward.",
+                ), "curl_both", Dose.REPS, 5, 10, tempo = 5, gear = DB,
             ),
         )
     )
@@ -493,7 +495,8 @@ object Catalog {
         "Dead hang" to T(0f, 6), "Scapular pull-up" to T(2.5f, 6), "Negative pull-up" to T(7f, 7),
         "Chin-up" to T(3.5f, 6), "Pull-up" to T(3.5f, 6),
         "Dumbbell row" to T(2.5f, 7, switchSecs = 6), "Slow dumbbell row" to T(5f, 7, switchSecs = 6),
-        "Hammer curl" to T(2.5f, 5), "Dumbbell curl" to T(2.5f, 5), "Slow dumbbell curl" to T(4.5f, 5),
+        "Hammer curl" to T(2.5f, 5, alternating = true), "Dumbbell curl" to T(2.5f, 5, alternating = true),
+        "Slow dumbbell curl" to T(4f, 5),
         "Chair dip" to T(2.5f, 7), "Overhead triceps extension" to T(3f, 5),
         "Seated dumbbell press" to T(2.5f, 6, switchSecs = 4), "Standing dumbbell press" to T(2.5f, 5, switchSecs = 4),
         "Pike push-up" to T(3f, 7),

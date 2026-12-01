@@ -165,7 +165,7 @@ fun PlayerScreen(
                 lines += if (i == 0) VoiceLines.FIRST else VoiceLines.NEXT
                 lines += VoiceLines.name(v)
                 lines += VoiceLines.dose(seg.move)
-                if (v.alternating) lines += VoiceLines.ALTERNATE
+                if (v.alternating) lines += VoiceLines.alternate(v)
                 // Only read the tip when there's time for it before the countdown.
                 val spokenSoFar = lines.sumOf { it.length }
                 if (tipsOn && seg.round == 1 && (spokenSoFar + v.cue.length) / 14f + 1.5f < seg.ms / 1000f - 3.5f) {
@@ -374,7 +374,8 @@ private fun SegmentView(seg: Segment, elapsedMs: Long, next: Segment?, paused: B
             SegKind.WORK -> {
                 val tempoMsArt = seg.repMs
                 val withinArt = (elapsedMs % tempoMsArt).toFloat() / tempoMsArt
-                val repIndex = if (v.dose == Dose.REPS) (elapsedMs / tempoMsArt).toInt() else 0
+                // Alternating clips hold two reps (one per side), so they restart every other rep.
+                val repIndex = if (v.dose == Dose.REPS) (elapsedMs / tempoMsArt).toInt() / (if (v.alternating) 2 else 1) else 0
                 if (Demos.has(LocalContext.current, v)) {
                     DemoVideo(v, Modifier.height(220.dp), repKey = "$segIndex-$repIndex", paused = paused, speed = v.tempo * 1000f / seg.repMs)
                 } else {
@@ -388,7 +389,11 @@ private fun SegmentView(seg: Segment, elapsedMs: Long, next: Segment?, paused: B
                 Spacer(Modifier.height(12.dp))
                 Text(v.name, style = Type.title, color = Sb.Snow, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (v.alternating) {
-                    Text("Alternate sides each rep", style = Type.body, color = Sb.GlacierFaint)
+                    Text(
+                        if (v.sideWord == "arm") "Alternate arms, ${seg.move.dose} each" else "Alternate sides, ${seg.move.dose} each",
+                        style = Type.body,
+                        color = Sb.GlacierFaint,
+                    )
                 } else if (seg.move.sides > 1) {
                     Text(if (seg.side == 1) "First side" else "Second side", style = Type.body, color = Sb.GlacierFaint)
                 }

@@ -28,6 +28,8 @@ export type Guide =
 
 export type Move = {
   order: "up" | "down";
+  /** Two reps per clip, one per side; each half of the keyframes is one rep. */
+  alt?: boolean;
   turn: number;
   front?: boolean;
   focus?: string[];
@@ -124,9 +126,17 @@ export const clipTurn = (m: Move, tempo: number) => {
 };
 
 /** Clip progress (0..1) to the move's own keyframe time. */
-export const moveTime = (m: Move, u: number, tempo: number) => {
+const oneRep = (m: Move, u: number, tempo: number) => {
   const first = clipTurn(m, tempo);
   return u < first ? (u / first) * m.turn : m.turn + ((u - first) / (1 - first)) * (1 - m.turn);
+};
+
+export const moveTime = (m: Move, u: number, tempo: number) => {
+  if (!m.alt) return oneRep(m, u, tempo);
+  // Alternating: first half of the clip is one side's rep, second half the other's.
+  const half = u < 0.5 ? 0 : 1;
+  const local = half === 0 ? u * 2 : (u - 0.5) * 2;
+  return half * 0.5 + 0.5 * oneRep({ ...m, turn: m.turn }, local, tempo) ;
 };
 
 export const bounds = (m: Move) => {

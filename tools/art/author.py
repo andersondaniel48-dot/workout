@@ -113,7 +113,14 @@ M["row"] = dict(order="up", turn=0.35, focus=["aN"], db=["N"],
 # ---------- arms ----------
 def curl(t, f):
     return standing(t, aN=[94, f], aF=[94, 92])
-M["curl"] = dict(order="up", turn=0.35, focus=["aN"], db=["N"], frames=[curl(0, 92), curl(0.35, -58), curl(1, 92)])
+# Alternating curls: the clip covers two reps, near arm then far arm ("alt": each half is one rep).
+def curl2(t, n, f):
+    return standing(t, aN=[94, n], aF=[94, f])
+M["curl"] = dict(order="up", turn=0.35, alt=True, focus=["aN", "aF"], db=["N", "F"],
+                 frames=[curl2(0, 92, 92), curl2(0.175, -58, 92), curl2(0.5, 92, 92), curl2(0.675, 92, -58), curl2(1, 92, 92)])
+# Both arms together (slow curls).
+M["curl_both"] = dict(order="up", turn=0.35, focus=["aN", "aF"], db=["N", "F"],
+                      frames=[curl2(0, 92, 92), curl2(0.35, -58, -58), curl2(1, 92, 92)])
 
 def dip(t, low):
     chair_x = -0.42
@@ -158,10 +165,13 @@ M["standing_press"] = dict(order="up", turn=0.35, focus=["aN"], db=["N"],
 # ---------- core ----------
 def supine(t, hipy=-0.06, tor=0, aN=None, aF=None, lN=None, lF=None, head=None):
     return pose(t, (0.0, hipy), tor, aN or [-90, -90], aF, lN or [-90, 180, -90], lF, head=head if head is not None else tor)
-M["dead_bug"] = dict(order="down", turn=0.5, focus=["lN", "aF"], front=True,
-                     frames=[supine(0, aN=[-88, -88], aF=[-88, -88], lN=[-90, 180, -90], lF=[-90, 180, -90]),
-                             supine(0.5, aN=[-88, -88], aF=[-10, -8], lN=[176, 178, -90], lF=[-90, 180, -90]),
-                             supine(1, aN=[-88, -88], aF=[-88, -88], lN=[-90, 180, -90], lF=[-90, 180, -90])])
+DB_START = dict(aN=[-88, -88], aF=[-88, -88], lN=[-90, 180, -90], lF=[-90, 180, -90])
+M["dead_bug"] = dict(order="down", turn=0.5, alt=True, focus=["lN", "aF", "lF", "aN"], front=True,
+                     frames=[supine(0, **DB_START),
+                             supine(0.25, aN=[-88, -88], aF=[-10, -8], lN=[176, 178, -90], lF=[-90, 180, -90]),
+                             supine(0.5, **DB_START),
+                             supine(0.75, aN=[-10, -8], aF=[-88, -88], lN=[-90, 180, -90], lF=[176, 178, -90]),
+                             supine(1, **DB_START)])
 
 def forearm_plank(t, sag=0.0):
     elbow = (0.0, -0.02)
@@ -178,7 +188,7 @@ M["plank"] = dict(order="down", turn=0.5, focus=["torso"], frames=[forearm_plank
 M["hollow"] = dict(order="down", turn=0.5, focus=["torso", "lN", "lF"],
                    frames=[supine(0, hipy=-0.08, tor=-14, aN=[-22, -18], aF=[-22, -18], lN=[194, 194, 206], head=-20)])
 
-def all_fours(t, ext):
+def all_fours(t, ext, other=False):
     hip = (0.0, -0.40)
     tor = -2
     hand = (0.27, -0.015)
@@ -188,12 +198,15 @@ def all_fours(t, ext):
     lN = [90, 180, -90]
     aF = aN
     lF = lN
-    if ext:
+    if ext and not other:
         lN = [178, 180, 120]
         aF = [-6, -6]
+    if ext and other:
+        lF = [178, 180, 120]
+        aN = [-6, -6]
     return pose(t, hip, tor, aN, aF, lN, lF, head=tor - 4)
-M["bird_dog"] = dict(order="up", turn=0.4, focus=["lN", "aF"], front=True,
-                     frames=[all_fours(0, False), all_fours(0.4, True), all_fours(1, False)])
+M["bird_dog"] = dict(order="up", turn=0.4, alt=True, focus=["lN", "aF", "lF", "aN"], front=True,
+                     frames=[all_fours(0, False), all_fours(0.2, True), all_fours(0.5, False), all_fours(0.7, True, True), all_fours(1, False)])
 
 def side_plank(t, knees):
     elbow = (0.0, -0.02)
@@ -238,21 +251,22 @@ BCH = dict(type="chair", x=-0.62, y=CH_Y, w=0.28, back="left")
 M["bulgarian"] = dict(order="down", turn=0.6, focus=["lN"], props=[BCH],
                       frames=[split(0, 0, (-0.40, CH_Y - 0.03), 175, (0.17, -0.03), -0.07, -0.43), split(0.6, 1, (-0.40, CH_Y - 0.03), 175, (0.17, -0.03), -0.07, -0.43), split(1, 0, (-0.40, CH_Y - 0.03), 175, (0.17, -0.03), -0.07, -0.43)])
 
-def lateral(t, depth, goblet=False):
+def lateral(t, depth, goblet=False, left=False):
     l_ankle = (-0.34, -0.03); r_ankle = (0.34, -0.03)
-    hip = (0.0 + 0.22 * depth, -0.44 + 0.16 * depth)
+    sx = -1 if left else 1
+    hip = (0.0 + 0.22 * depth * sx, -0.44 + 0.16 * depth)
     lN = leg_to(hip, r_ankle, 1, -10)
     lF = leg_to(hip, l_ankle, -1, 190)
     # Front-on: hands together in front of the chest (holding the weight for the goblet version).
-    tor = -90 + 6 * depth
+    tor = -90 + 6 * depth * sx
     aN = [tor + 150, tor + 301]
     aF = [tor + 210, tor + 59]
     return pose(t, hip, tor, aN, aF, lN, lF, head=-90)
-M["lateral_lunge"] = dict(order="down", turn=0.6, focus=["lN", "lF"], front=True,
-                          frames=[lateral(0, 0), lateral(0.6, 1), lateral(1, 0)])
+M["lateral_lunge"] = dict(order="down", turn=0.6, alt=True, focus=["lN", "lF"], front=True,
+                          frames=[lateral(0, 0), lateral(0.3, 1), lateral(0.5, 0), lateral(0.8, 1, left=True), lateral(1, 0)])
 
-M["lateral_lunge_db"] = dict(order="down", turn=0.6, focus=["lN", "lF"], front=True, db=["N"],
-                             frames=[lateral(0, 0, True), lateral(0.6, 1, True), lateral(1, 0, True)])
+M["lateral_lunge_db"] = dict(order="down", turn=0.6, alt=True, focus=["lN", "lF"], front=True, db=["N"],
+                             frames=[lateral(0, 0, True), lateral(0.3, 1, True), lateral(0.5, 0, True), lateral(0.8, 1, True, True), lateral(1, 0, True)])
 
 def balance(t, sway):
     hip = (0.0, -0.49)
@@ -342,15 +356,16 @@ EXTRA = {
     "knee_raise": dict(trace="kN", guides=[]),
     "leg_raise": dict(trace="anN", guides=[]),
     "row": dict(trace="hN", guides=[dict(type="line", a="hip", b="neck")]),
-    "curl": dict(trace="hN", guides=[]),
+    "curl": dict(trace=None, guides=[]),
+    "curl_both": dict(trace="hN", guides=[]),
     "dip": dict(trace="sh", guides=[]),
     "overhead_ext": dict(trace="hN", guides=[]),
     "seated_press": dict(trace="hN", guides=[]),
     "standing_press": dict(trace="hN", guides=[dict(type="line", a="anN", b="neck")]),
-    "dead_bug": dict(trace="anN", guides=[dict(type="line", a="hip", b="neck")]),
+    "dead_bug": dict(trace=None, guides=[dict(type="line", a="hip", b="neck")]),
     "plank": dict(trace=None, guides=[dict(type="line", a="anN", b="neck")]),
     "hollow": dict(trace=None, guides=[]),
-    "bird_dog": dict(trace="anN", guides=[dict(type="line", a="hip", b="neck")]),
+    "bird_dog": dict(trace=None, guides=[dict(type="line", a="hip", b="neck")]),
     "side_plank_knee": dict(trace=None, guides=[dict(type="line", a="kN", b="neck")]),
     "side_plank": dict(trace=None, guides=[dict(type="line", a="anN", b="neck")]),
     "wall_sit": dict(trace=None, guides=[dict(type="angle", at="kN", a="hip", b="anN")]),
@@ -377,7 +392,7 @@ CLIPS = [
     ("push_knee", 3), ("push", 3), ("push", 5), ("push_decline", 3),
     ("hang", None), ("scap", 3), ("negative", 7), ("pullup", 3),
     ("row", 3), ("row", 5),
-    ("curl", 3), ("curl", 5),
+    ("curl", 3), ("curl_both", 5),
     ("dip", 3), ("overhead_ext", 3),
     ("seated_press", 3), ("standing_press", 3), ("pike", 3),
     ("dead_bug", 3), ("plank", None), ("hollow", None), ("knee_raise", 3), ("leg_raise", 3),
@@ -396,7 +411,7 @@ if __name__ == "__main__":
     here = os.path.dirname(os.path.abspath(__file__))
     json.dump({"moves": M}, open(os.path.join(here, "../../app/src/main/assets/moves.json"), "w"), separators=(",", ":"))
     json.dump({"moves": M}, open(os.path.join(here, "../../demos/src/data/moves.json"), "w"), separators=(",", ":"))
-    json.dump([dict(id=clip_id(a, t), art=a, tempo=t) for a, t in CLIPS], open(os.path.join(here, "../../demos/src/data/clips.json"), "w"), indent=1)
+    json.dump([dict(id=clip_id(a, t), art=a, tempo=t, alt=bool(M[a].get("alt"))) for a, t in CLIPS], open(os.path.join(here, "../../demos/src/data/clips.json"), "w"), indent=1)
     from render import sheet
     sheet(M, os.path.join(os.path.dirname(os.path.abspath(__file__)), "sheet.png"), cols=3)
     print(len(M), "moves")

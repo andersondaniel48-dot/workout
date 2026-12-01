@@ -489,7 +489,7 @@ private fun BestRow(b: Best) {
             )
         }
         Text(
-            doseText(b.variant, b.dose) + if (b.variant.perSide) " each side" else "",
+            doseText(b.variant, b.dose) + if (b.variant.perSide) " each ${b.variant.sideWord}" else "",
             style = Type.bodyBold,
             color = Sb.Ink,
         )

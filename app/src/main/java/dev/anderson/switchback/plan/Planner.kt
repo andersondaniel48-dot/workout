@@ -60,7 +60,7 @@ data class PlannedMove(
         get() {
             val unit = if (variant.dose == Dose.HOLD) "s" else ""
             val amount = if (variant.dose == Dose.HOLD) "$dose$unit" else "$dose"
-            return if (variant.perSide) "$amount each side" else if (variant.dose == Dose.HOLD) "${dose}s hold" else "$dose reps"
+            return if (variant.perSide) "$amount each ${variant.sideWord}" else if (variant.dose == Dose.HOLD) "${dose}s hold" else "$dose reps"
         }
     val grade: Grade get() = Planner.grade(familyId, level)
 }

@@ -2,206 +2,247 @@
  {
   "id": "push-knee-t3",
   "art": "push_knee",
-  "tempo": 3
+  "tempo": 3,
+  "alt": false
  },
  {
   "id": "push-t3",
   "art": "push",
-  "tempo": 3
+  "tempo": 3,
+  "alt": false
  },
  {
   "id": "push-t5",
   "art": "push",
-  "tempo": 5
+  "tempo": 5,
+  "alt": false
  },
  {
   "id": "push-decline-t3",
   "art": "push_decline",
-  "tempo": 3
+  "tempo": 3,
+  "alt": false
  },
  {
   "id": "hang-hold",
   "art": "hang",
-  "tempo": null
+  "tempo": null,
+  "alt": false
  },
  {
   "id": "scap-t3",
   "art": "scap",
-  "tempo": 3
+  "tempo": 3,
+  "alt": false
  },
  {
   "id": "negative-t7",
   "art": "negative",
-  "tempo": 7
+  "tempo": 7,
+  "alt": false
  },
  {
   "id": "pullup-t3",
   "art": "pullup",
-  "tempo": 3
+  "tempo": 3,
+  "alt": false
  },
  {
   "id": "row-t3",
   "art": "row",
-  "tempo": 3
+  "tempo": 3,
+  "alt": false
  },
  {
   "id": "row-t5",
   "art": "row",
-  "tempo": 5
+  "tempo": 5,
+  "alt": false
  },
  {
   "id": "curl-t3",
   "art": "curl",
-  "tempo": 3
+  "tempo": 3,
+  "alt": true
  },
  {
-  "id": "curl-t5",
-  "art": "curl",
-  "tempo": 5
+  "id": "curl-both-t5",
+  "art": "curl_both",
+  "tempo": 5,
+  "alt": false
  },
  {
   "id": "dip-t3",
   "art": "dip",
-  "tempo": 3
+  "tempo": 3,
+  "alt": false
  },
  {
   "id": "overhead-ext-t3",
   "art": "overhead_ext",
-  "tempo": 3
+  "tempo": 3,
+  "alt": false
  },
  {
   "id": "seated-press-t3",
   "art": "seated_press",
-  "tempo": 3
+  "tempo": 3,
+  "alt": false
  },
  {
   "id": "standing-press-t3",
   "art": "standing_press",
-  "tempo": 3
+  "tempo": 3,
+  "alt": false
  },
  {
   "id": "pike-t3",
   "art": "pike",
-  "tempo": 3
+  "tempo": 3,
+  "alt": false
  },
  {
   "id": "dead-bug-t3",
   "art": "dead_bug",
-  "tempo": 3
+  "tempo": 3,
+  "alt": true
  },
  {
   "id": "plank-hold",
   "art": "plank",
-  "tempo": null
+  "tempo": null,
+  "alt": false
  },
  {
   "id": "hollow-hold",
   "art": "hollow",
-  "tempo": null
+  "tempo": null,
+  "alt": false
  },
  {
   "id": "knee-raise-t3",
   "art": "knee_raise",
-  "tempo": 3
+  "tempo": 3,
+  "alt": false
  },
  {
   "id": "leg-raise-t3",
   "art": "leg_raise",
-  "tempo": 3
+  "tempo": 3,
+  "alt": false
  },
  {
   "id": "bird-dog-t4",
   "art": "bird_dog",
-  "tempo": 4
+  "tempo": 4,
+  "alt": true
  },
  {
   "id": "side-plank-knee-hold",
   "art": "side_plank_knee",
-  "tempo": null
+  "tempo": null,
+  "alt": false
  },
  {
   "id": "side-plank-hold",
   "art": "side_plank",
-  "tempo": null
+  "tempo": null,
+  "alt": false
  },
  {
   "id": "wall-sit-hold",
   "art": "wall_sit",
-  "tempo": null
+  "tempo": null,
+  "alt": false
  },
  {
   "id": "goblet-squat-t4",
   "art": "goblet_squat",
-  "tempo": 4
+  "tempo": 4,
+  "alt": false
  },
  {
   "id": "split-squat-t4",
   "art": "split_squat",
-  "tempo": 4
+  "tempo": 4,
+  "alt": false
  },
  {
   "id": "bulgarian-t4",
   "art": "bulgarian",
-  "tempo": 4
+  "tempo": 4,
+  "alt": false
  },
  {
   "id": "lateral-lunge-t3",
   "art": "lateral_lunge",
-  "tempo": 3
+  "tempo": 3,
+  "alt": true
  },
  {
   "id": "balance-hold",
   "art": "balance",
-  "tempo": null
+  "tempo": null,
+  "alt": false
  },
  {
   "id": "lateral-lunge-db-t3",
   "art": "lateral_lunge_db",
-  "tempo": 3
+  "tempo": 3,
+  "alt": true
  },
  {
   "id": "sl-rdl-t4",
   "art": "sl_rdl",
-  "tempo": 4
+  "tempo": 4,
+  "alt": false
  },
  {
   "id": "towel-row-t3",
   "art": "towel_row",
-  "tempo": 3
+  "tempo": 3,
+  "alt": false
  },
  {
   "id": "towel-row-t5",
   "art": "towel_row",
-  "tempo": 5
+  "tempo": 5,
+  "alt": false
  },
  {
   "id": "y-raise-t3",
   "art": "y_raise",
-  "tempo": 3
+  "tempo": 3,
+  "alt": false
  },
  {
   "id": "towel-curl-hold",
   "art": "towel_curl",
-  "tempo": null
+  "tempo": null,
+  "alt": false
  },
  {
   "id": "incline-pike-t3",
   "art": "incline_pike",
-  "tempo": 3
+  "tempo": 3,
+  "alt": false
  },
  {
   "id": "lying-leg-raise-t3",
   "art": "lying_leg_raise",
-  "tempo": 3
+  "tempo": 3,
+  "alt": false
  },
  {
   "id": "air-squat-t4",
   "art": "air_squat",
-  "tempo": 4
+  "tempo": 4,
+  "alt": false
  },
  {
   "id": "sl-rdl-bw-t4",
   "art": "sl_rdl_bw",
-  "tempo": 4
+  "tempo": 4,
+  "alt": false
  }
 ]

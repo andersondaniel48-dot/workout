@@ -6,7 +6,7 @@ import { bounds, clipTurn, fk, Joints, LEN, MOVES, Move, moveTime, P, poseAt } f
 
 loadFont({ family: "Big Shoulders", url: staticFile("fonts/bigshoulders_extrabold.ttf"), weight: "800" });
 
-export type Clip = { id: string; art: string; tempo: number | null };
+export type Clip = { id: string; art: string; tempo: number | null; alt?: boolean };
 export const CLIPS = clips as Clip[];
 
 const SIZE = 720;
@@ -68,6 +68,8 @@ export const ExerciseClip: React.FC<{ clipId: string }> = ({ clipId }) => {
   const clip = CLIPS.find((c) => c.id === clipId) ?? CLIPS[0];
   const m: Move = MOVES[clip.art];
   const u = frame / durationInFrames;
+  // Within-rep progress: alternating clips hold two reps.
+  const ur = clip.alt ? (u * 2) % 1 : u;
   const hold = clip.tempo === null;
   const tempo = clip.tempo ?? 4;
   const turnU = hold ? 0.5 : clipTurn(m, tempo);
@@ -86,17 +88,23 @@ export const ExerciseClip: React.FC<{ clipId: string }> = ({ clipId }) => {
 
   // Effort: strongest around the turnaround and while driving.
   const gauss = (x: number, c: number, sd: number) => Math.exp(-((x - c) ** 2) / (2 * sd * sd));
-  const inDrive = m.order === "up" ? u < turnU : u >= turnU;
+  const inDrive = m.order === "up" ? ur < turnU : ur >= turnU;
   const effort = hold
     ? 0.72 + 0.28 * Math.sin(u * Math.PI * 4)
-    : Math.min(1, 0.35 + 0.65 * Math.max(gauss(u, turnU, 0.12), inDrive ? 0.75 : 0));
+    : Math.min(1, 0.35 + 0.65 * Math.max(gauss(ur, turnU, 0.12), inDrive ? 0.75 : 0));
 
   const focus = new Set(m.focus ?? []);
   const front = !!m.front;
   const breath = Math.sin(u * Math.PI * 2);
 
+  // Side views: nudge the far arm back a touch, like a three-quarter view, so it isn't hidden behind the body.
+  const farShift = front ? 0 : -0.06 * s;
+  const at = (jj: Joints, k: string, p: Part) => {
+    const isFarArm = !front && p.key === "aF";
+    return isFarArm && k !== "sh" ? { x: jj[k].x + farShift, y: jj[k].y } : isFarArm ? { x: jj[k].x + farShift * 0.6, y: jj[k].y } : jj[k];
+  };
   const part = (p: Part, side: "N" | "F", jj: Joints, ghost: boolean) => {
-    const d = capsule(jj[p.a], jj[p.b], p.r1 * s * R, p.r2 * s * R);
+    const d = capsule(at(jj, p.a, p), at(jj, p.b, p), p.r1 * s * R, p.r2 * s * R);
     if (ghost) {
       return <path key={`g${p.a}${p.b}`} d={d} fill="none" stroke={C.glacierLight} strokeWidth={1.5} />;
     }
@@ -125,7 +133,7 @@ export const ExerciseClip: React.FC<{ clipId: string }> = ({ clipId }) => {
     const draw = (p: Part, side: "N" | "F") => part(p, side, jj, ghost);
     const dumbbell = (side: string) => {
       if (ghost || !(m.db ?? []).includes(side)) return null;
-      const c = jj["h" + side];
+      const c = side === "F" && !front ? { x: jj["hF"].x + farShift, y: jj["hF"].y } : jj["h" + side];
       const r = 0.05 * s;
       return (
         <g key={"db" + side}>
@@ -178,7 +186,10 @@ export const ExerciseClip: React.FC<{ clipId: string }> = ({ clipId }) => {
   const cx0 = contacts.length ? Math.min(...contacts.map((p) => p.x)) : jw.hip.x - 0.1;
   const cx1 = contacts.length ? Math.max(...contacts.map((p) => p.x)) : jw.hip.x + 0.1;
 
-  const guideEls = (m.guides ?? []).map((g, i) => {
+  // In the second half of an alternating clip the other side is working, so measure that side.
+  const swapSide = (k: string) => (clip.alt && u >= 0.5 ? k.replace(/N$/, "§").replace(/F$/, "N").replace("§", "F") : k);
+  const guideEls = (m.guides ?? []).map((g0, i) => {
+    const g = g0.type === "line" ? { ...g0, a: swapSide(g0.a), b: swapSide(g0.b) } : { ...g0, at: swapSide(g0.at), a: swapSide(g0.a), b: swapSide(g0.b) };
     if (g.type === "line") {
       const a = j[g.a];
       const bb = j[g.b];
@@ -206,7 +217,7 @@ export const ExerciseClip: React.FC<{ clipId: string }> = ({ clipId }) => {
     while (diff > Math.PI) diff -= 2 * Math.PI;
     while (diff < -Math.PI) diff += 2 * Math.PI;
     const deg = Math.round(Math.abs((diff * 180) / Math.PI) / 5) * 5;
-    const show = hold ? 1 : Math.max(0, Math.min(1, gauss(u, turnU, 0.09) * 1.6));
+    const show = hold ? 1 : Math.max(0, Math.min(1, gauss(ur, turnU, 0.09) * 1.6));
     if (show < 0.02) return null;
     const r = 0.095 * s;
     const p1 = { x: at.x + r * Math.cos(a1), y: at.y + r * Math.sin(a1) };
